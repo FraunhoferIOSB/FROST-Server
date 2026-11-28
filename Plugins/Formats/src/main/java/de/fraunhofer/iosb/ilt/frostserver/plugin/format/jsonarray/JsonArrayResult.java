@@ -45,6 +45,7 @@ public class JsonArrayResult {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(JsonArrayResult.class);
 
+    private static final String KEY_AT_CONTEXT = "@context";
     private static final String KEY_AT_COUNT = "@count";
     private static final String KEY_AT_NEXT_LINK = "@nextLink";
     private static final String KEY_ATTRIBUTE = "attribute";
@@ -52,11 +53,13 @@ public class JsonArrayResult {
     private static final String KEY_VALUE = "value";
 
     private Query query;
+    private String context;
     private Structure structure;
     private EntitySet entitySet;
 
     public void serialiseData(JsonGenerator gen) {
         gen.writeStartObject();
+        gen.writeStringProperty(KEY_AT_CONTEXT, context);
         gen.writeName(KEY_STRUCTURE);
         structure.serialise(gen);
 
@@ -360,6 +363,7 @@ public class JsonArrayResult {
         result.query = query;
         result.structure = Structure.of(query);
         result.entitySet = entitySet;
+        result.context = query.getContext().getPrefixGen().getUrlPrefix() + "$metadata#" + entitySet.getEntityType().plural;
         return result;
     }
 }
