@@ -22,6 +22,7 @@ import static de.fraunhofer.iosb.ilt.frostserver.property.SpecialNames.AT_IOT_ID
 import static de.fraunhofer.iosb.ilt.frostserver.property.SpecialNames.AT_IOT_NAVIGATION_LINK;
 import static de.fraunhofer.iosb.ilt.frostserver.property.SpecialNames.AT_IOT_NEXT_LINK;
 import static de.fraunhofer.iosb.ilt.frostserver.property.SpecialNames.AT_IOT_SELF_LINK;
+import static de.fraunhofer.iosb.ilt.frostserver.property.SpecialNames.RESULT_FORMAT;
 
 import de.fraunhofer.iosb.ilt.frostserver.property.EntityPropertyMain;
 import de.fraunhofer.iosb.ilt.frostserver.property.StandardProperties;
@@ -40,6 +41,7 @@ public class Version {
             .setSelfLinkName(AT_IOT_SELF_LINK)
             .setNextLinkName(AT_IOT_NEXT_LINK)
             .setNavLinkName(AT_IOT_NAVIGATION_LINK)
+            .setFormatName(RESULT_FORMAT)
             .setCreateFeatures(EditFeatures.NONE)
             .setUpdateFeatures(EditFeatures.NONE)
             .registerSytheticProperty(StandardProperties.EP_SELFLINK)
@@ -55,6 +57,7 @@ public class Version {
     public final String navLinkName;
     public final String nextLinkName;
     public final String selfLinkName;
+    public final String formatName;
     public final EditFeatures createFeatures;
     public final EditFeatures updateFeatures;
     public final boolean mqttNotifyDelete;
@@ -68,6 +71,7 @@ public class Version {
         private String navLinkName;
         private String nextLinkName;
         private String selfLinkName;
+        private String formatName;
         private EditFeatures createFeatures;
         private EditFeatures updateFeatures;
         private SyntheticPropertyRegistry spr = new SyntheticPropertyRegistry();
@@ -102,6 +106,11 @@ public class Version {
 
         public Builder setCountName(String countName) {
             this.countName = countName;
+            return this;
+        }
+
+        public Builder setFormatName(String formatName) {
+            this.formatName = formatName;
             return this;
         }
 
@@ -183,6 +192,7 @@ public class Version {
         this.selfLinkName = builder.selfLinkName;
         this.nextLinkName = builder.nextLinkName;
         this.navLinkName = builder.navLinkName;
+        this.formatName = builder.formatName;
         this.createFeatures = builder.createFeatures;
         this.updateFeatures = builder.updateFeatures;
         this.responses = builder.responses;
@@ -201,6 +211,10 @@ public class Version {
 
     public String getCountName() {
         return countName;
+    }
+
+    public String getFormatName() {
+        return formatName;
     }
 
     public String getIdName() {

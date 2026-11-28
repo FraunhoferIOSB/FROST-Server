@@ -18,8 +18,7 @@
 package de.fraunhofer.iosb.ilt.frostserver.property;
 
 /**
- *
- * @author hylke
+ * Constants for names.
  */
 public final class SpecialNames {
 
@@ -37,6 +36,8 @@ public final class SpecialNames {
 
     public static final String IOT_SELF_LINK = "iot.selfLink";
     public static final String AT_IOT_SELF_LINK = '@' + IOT_SELF_LINK;
+
+    public static final String RESULT_FORMAT = "resultFormat";
 
     private SpecialNames() {
         // Utility class.

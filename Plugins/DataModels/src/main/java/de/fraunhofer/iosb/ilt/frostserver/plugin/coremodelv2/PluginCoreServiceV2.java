@@ -17,6 +17,7 @@
  */
 package de.fraunhofer.iosb.ilt.frostserver.plugin.coremodelv2;
 
+import static de.fraunhofer.iosb.ilt.frostserver.plugin.odata.PluginOData.FORMAT;
 import static de.fraunhofer.iosb.ilt.frostserver.plugin.odata.PluginOData.PARAM_METADATA;
 import static de.fraunhofer.iosb.ilt.frostserver.plugin.odata.PluginOData.PATH_METADATA;
 import static de.fraunhofer.iosb.ilt.frostserver.plugin.odata.PluginOData.REQUEST_TYPE_METADATA;
@@ -93,6 +94,7 @@ public class PluginCoreServiceV2 extends ConfigProvider<PluginCoreServiceV2> imp
             .setSelfLinkName(JsonWriterOdata401.AT_ID)
             .setNextLinkName(JsonWriterOdata401.AT_NEXT_LINK)
             .setNavLinkName(JsonWriterOdata401.AT_NAVIGATION_LINK)
+            .setFormatName(FORMAT)
             .setCreateFeatures(INSERT_STA_20)
             .setUpdateFeatures(UPDATE_STA_20)
             .registerSytheticProperty(JsonWriterOdata401.AT_ID, StandardProperties.EP_SELFLINK)

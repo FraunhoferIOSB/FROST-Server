@@ -672,7 +672,7 @@ public class Query {
 
     private void addFormatToUrl(StringBuilder sb, char separator, Encoder encoder) {
         if (format != null) {
-            sb.append(separator).append("$resultFormat=").append(encoder.encode(format));
+            sb.append(separator).append('$').append(path.getVersion().getFormatName()).append('=').append(encoder.encode(format));
         }
     }
 

@@ -22,6 +22,7 @@ import static de.fraunhofer.iosb.ilt.frostserver.property.SpecialNames.AT_IOT_ID
 import static de.fraunhofer.iosb.ilt.frostserver.property.SpecialNames.AT_IOT_NAVIGATION_LINK;
 import static de.fraunhofer.iosb.ilt.frostserver.property.SpecialNames.AT_IOT_NEXT_LINK;
 import static de.fraunhofer.iosb.ilt.frostserver.property.SpecialNames.AT_IOT_SELF_LINK;
+import static de.fraunhofer.iosb.ilt.frostserver.property.SpecialNames.RESULT_FORMAT;
 import static de.fraunhofer.iosb.ilt.frostserver.request.Version.builder;
 import static de.fraunhofer.iosb.ilt.frostserver.service.PluginManager.PATH_WILDCARD;
 import static de.fraunhofer.iosb.ilt.frostserver.service.PluginResultFormat.FORMAT_NAME_EMPTY;
@@ -85,6 +86,7 @@ public class PluginCoreService implements PluginRootDocument, PluginService, Con
             .setSelfLinkName(AT_IOT_SELF_LINK)
             .setNextLinkName(AT_IOT_NEXT_LINK)
             .setNavLinkName(AT_IOT_NAVIGATION_LINK)
+            .setFormatName(RESULT_FORMAT)
             .setCreateFeatures(INSERT_STA_11)
             .setUpdateFeatures(UPDATE_STA_11)
             .registerSytheticProperty(StandardProperties.EP_SELFLINK)
@@ -98,6 +100,7 @@ public class PluginCoreService implements PluginRootDocument, PluginService, Con
             .setSelfLinkName(AT_IOT_SELF_LINK)
             .setNextLinkName(AT_IOT_NEXT_LINK)
             .setNavLinkName(AT_IOT_NAVIGATION_LINK)
+            .setFormatName(RESULT_FORMAT)
             .setCreateFeatures(INSERT_STA_11)
             .setUpdateFeatures(UPDATE_STA_11)
             .registerSytheticProperty(StandardProperties.EP_SELFLINK)

@@ -62,8 +62,7 @@ import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
 
 /**
- *
- * @author hylke
+ * The OData plugin class.
  */
 public class PluginOData implements PluginService, ConfigDefaults {
 
@@ -76,6 +75,7 @@ public class PluginOData implements PluginService, ConfigDefaults {
 
     public static final String VERSION_ODATA_40_NAME = "ODATA_4.0";
     public static final String VERSION_ODATA_401_NAME = "ODATA_4.01";
+    public static final String FORMAT = "format";
 
     public static final Version VERSION_ODATA_40 = Version.builder()
             .setUrlPart(VERSION_ODATA_40_NAME)
@@ -84,6 +84,7 @@ public class PluginOData implements PluginService, ConfigDefaults {
             .setSelfLinkName(JsonWriterOdata40.AT_ID)
             .setNextLinkName(JsonWriterOdata40.AT_NEXT_LINK)
             .setNavLinkName(JsonWriterOdata40.AT_NAVIGATION_LINK)
+            .setFormatName(FORMAT)
             .setCreateFeatures(INSERT_ODATA_40)
             .setUpdateFeatures(UPDATE_ODATA_40)
             .registerSytheticProperty(JsonWriterOdata40.AT_ID, StandardProperties.EP_SELFLINK)
@@ -98,6 +99,7 @@ public class PluginOData implements PluginService, ConfigDefaults {
             .setSelfLinkName(JsonWriterOdata401.AT_ID)
             .setNextLinkName(JsonWriterOdata401.AT_NEXT_LINK)
             .setNavLinkName(JsonWriterOdata401.AT_NAVIGATION_LINK)
+            .setFormatName(FORMAT)
             .setCreateFeatures(INSERT_ODATA_401)
             .setUpdateFeatures(UPDATE_ODATA_401)
             .registerSytheticProperty(JsonWriterOdata401.AT_ID, StandardProperties.EP_SELFLINK)
