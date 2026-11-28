@@ -98,7 +98,8 @@ public class Query {
      * @return The child Query.
      */
     public static Query forParent(Query expandParent) {
-        return new Query(expandParent.getContext(), expandParent.getPath(), expandParent.getPrincipal());
+        return new Query(expandParent.getContext(), expandParent.getPath(), expandParent.getPrincipal())
+                .setFormat(expandParent.getFormat());
     }
 
     public Query(ServiceContext context, ResourcePath path) {

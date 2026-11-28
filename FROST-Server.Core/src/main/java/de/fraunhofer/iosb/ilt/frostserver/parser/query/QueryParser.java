@@ -272,7 +272,8 @@ public class QueryParser extends Visitor {
         }
         List<P_Option> subOptions = expandItem.childrenOfType(P_Option.class);
         if (!subOptions.isEmpty()) {
-            Query subQuery = new Query(serviceContext, path, user);
+            Query subQuery = new Query(serviceContext, path, user)
+                    .setFormat(currentQuery.getFormat());
             for (P_Option subOption : subOptions) {
                 handle(subOption, subQuery);
             }
