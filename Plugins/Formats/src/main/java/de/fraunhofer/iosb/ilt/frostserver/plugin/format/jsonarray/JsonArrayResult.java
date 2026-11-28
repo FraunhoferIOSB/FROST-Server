@@ -160,7 +160,7 @@ public class JsonArrayResult {
 
     private static class ElementSimple implements StructureElement {
 
-        private final EntityPropertyMain property;
+        private final EntityPropertyMain<?> property;
 
         public ElementSimple(EntityPropertyMain property) {
             this.property = property;
@@ -168,6 +168,15 @@ public class JsonArrayResult {
 
         @Override
         public void serialiseStructure(JsonGenerator gen) {
+            List<String> aliases = property.getAliases();
+            if (aliases.size() > 1) {
+                for (String alias : aliases) {
+                    if (!alias.startsWith("@")) {
+                        gen.writeString(alias);
+                        return;
+                    }
+                }
+            }
             gen.writeString(property.getJsonName());
         }
 
