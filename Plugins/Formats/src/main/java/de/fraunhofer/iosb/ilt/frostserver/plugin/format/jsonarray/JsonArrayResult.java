@@ -284,7 +284,11 @@ public class JsonArrayResult {
             if (value instanceof EntitySet es) {
                 long count = es.getCount();
                 if (count >= 0) {
-                    gen.writeNumberProperty(property.getJsonName() + KEY_AT_COUNT, count);
+                    if (query.hasParentExpand()) {
+                        gen.writeNumber(count);
+                    } else {
+                        gen.writeNumberProperty(property.getJsonName() + KEY_AT_COUNT, count);
+                    }
                 }
                 gen.writeStartArray();
                 for (Entity e : es) {
