@@ -1,0 +1,75 @@
+name: frost_server_v2
+services:
+  nginx:
+    image: nginx:1-alpine
+    ports:
+      - "${external_port}:80"
+    volumes:
+      - "./nginx.conf:/etc/nginx/conf.d/default.conf:ro"
+    depends_on:
+      database:
+        condition: service_healthy
+      frosthttp:
+        condition: service_started
+
+  frosthttp:
+    extends:
+      file: frost-common.yaml
+      service: frostcommon
+    image: fraunhoferiosb/frost-server-http:develop-2.x-2.9.0-SNAPSHOT
+    environment:
+      - bus_sendQueueSize=5000
+
+
+  frostmqtt:
+    extends:
+      file: frost-common.yaml
+      service: frostcommon
+    image: fraunhoferiosb/frost-server-mqtt:develop-2.x-2.9.0-SNAPSHOT
+    environment:
+      # For all settings see: https://fraunhoferiosb.github.io/FROST-Server/settings/settings.html
+      - bus_recvQueueSize=5000
+      - mqtt_CreateThreadPoolSize=10
+      - mqtt_CreateMessageQueueSize=10000
+      - mqtt_SubscribeThreadPoolSize=20
+      - mqtt_SubscribeMessageQueueSize=10000
+
+  frostmcp:
+    extends:
+      file: frost-common.yaml
+      service: frostcommon
+    image: fraunhoferiosb/frost-server-mcp:develop-2.x-2.9.0-SNAPSHOT
+    environment:
+      # For all settings see: https://fraunhoferiosb.github.io/FROST-Server/settings/settings.html
+      - mcp_allowTools=get,query,create,update,replace,delete,subscribe,unsubscribe
+      - mcp_defaultVersion=v2.0
+      - FROST_LL_service=DEBUG
+    depends_on:
+      database:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+
+  mosquitto:
+    image: eclipse-mosquitto
+    volumes:
+      - "./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"
+
+  database:
+    image: postgis/postgis:18-3.6-alpine
+    environment:
+      - POSTGRES_DB=sensorthings
+      - POSTGRES_USER=sensorthings
+      - POSTGRES_PASSWORD=ChangeMe
+    volumes:
+      - postgis_volume:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d sensorthings -U sensorthings "]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+
+
+volumes:
+    postgis_volume:
+

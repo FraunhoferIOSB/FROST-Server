@@ -1,0 +1,44 @@
+services:
+  frostcommon:
+    depends_on:
+      database:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+    environment:
+      # For all settings see: https://fraunhoferiosb.github.io/FROST-Server/settings/settings.html
+      - serviceRootUrl=http://${external_ip}:${external_port}/FROST-Server
+      - mqtt_exposedEndpoints=ws://${external_ip}:${external_port}/mqtt
+      - mcp_exposedEndpoints=http://${external_ip}:${external_port}/mcp
+      - queueLoggingInterval=1000
+      - plugins_coreModel_enable=false
+      - plugins_coreService_enable=true
+      - plugins_modelLoader_enable=true
+      - plugins_coreModelV2_enable=true
+      - plugins_coreServiceV2_enable=true
+      - plugins_actuation_enable=false
+      - plugins_modelOM_enable=false
+      - plugins_modelSampling_enable=false
+      - plugins_modelRelations_enable=false
+      - plugins_openCitySense_enable=false
+      - plugins_projects_enable=false
+      - plugins_projects_enableDefaultRules=false
+      - http_cors_enable=true
+      - http_cors_allowed_origins=*
+      - bus_busImplementationClass=de.fraunhofer.iosb.ilt.frostserver.messagebus.MqttMessageBus
+      - bus_mqttBroker=tcp://mosquitto:1883
+      - bus_sendQueueSize=2000
+      - bus_sendWorkerPoolSize=25
+      - bus_recvQueueSize=2000
+      - bus_recvWorkerPoolSize=25
+      - bus_maxInFlight=2000
+      - persistence_db_driver=org.postgresql.Driver
+      - persistence_db_url=jdbc:postgresql://database:5432/sensorthings
+      - persistence_db_username=sensorthings
+      - persistence_db_password=ChangeMe
+      - persistence_autoUpdateDatabase=true
+      - persistence_countMode=LIMIT_ESTIMATE
+      # STRING/UUID entity ids need uuid-ossp (installed by the uuid-ossp service):
+      # - plugins_coreModel_idType=STRING
+      - extension_filterDelete_enable=true
+      - auth_allowAnonymousRead=true

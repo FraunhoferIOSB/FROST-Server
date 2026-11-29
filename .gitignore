@@ -28,3 +28,4 @@ Tools/ModelExtractor/examples
 .vscode/
 .lck
 *.bkp
+.env
