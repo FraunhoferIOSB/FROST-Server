@@ -155,7 +155,7 @@ public class TimeInterval implements TimeObject, ComplexValue<TimeInterval> {
             return (P) interval.getStartAsMoment();
         }
         if (property == EP_END_TIME) {
-            return (P) interval.getStartAsMoment();
+            return (P) interval.getEndAsMoment();
         }
         throw new IllegalArgumentException("Unknown sub-property: " + property);
     }
