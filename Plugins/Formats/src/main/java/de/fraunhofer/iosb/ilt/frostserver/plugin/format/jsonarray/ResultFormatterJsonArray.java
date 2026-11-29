@@ -22,14 +22,15 @@ import static de.fraunhofer.iosb.ilt.frostserver.util.Constants.CONTENT_TYPE_APP
 import de.fraunhofer.iosb.ilt.frostserver.formatter.FormatWriter;
 import de.fraunhofer.iosb.ilt.frostserver.formatter.ResultFormatter;
 import de.fraunhofer.iosb.ilt.frostserver.json.serialize.JsonWriter;
+import de.fraunhofer.iosb.ilt.frostserver.model.core.Entity;
 import de.fraunhofer.iosb.ilt.frostserver.model.core.EntitySet;
 import de.fraunhofer.iosb.ilt.frostserver.path.PathElement;
+import de.fraunhofer.iosb.ilt.frostserver.path.PathElementEntity;
 import de.fraunhofer.iosb.ilt.frostserver.path.PathElementEntitySet;
 import de.fraunhofer.iosb.ilt.frostserver.path.ResourcePath;
-import de.fraunhofer.iosb.ilt.frostserver.plugin.coremodel.PluginCoreModel;
-import de.fraunhofer.iosb.ilt.frostserver.property.NavigationPropertyMain.NavigationPropertyEntity;
 import de.fraunhofer.iosb.ilt.frostserver.query.Query;
 import de.fraunhofer.iosb.ilt.frostserver.settings.CoreSettings;
+import de.fraunhofer.iosb.ilt.frostserver.util.exception.Exceptions;
 import de.fraunhofer.iosb.ilt.frostserver.util.exception.IncorrectRequestException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,41 +41,27 @@ import org.slf4j.LoggerFactory;
 public class ResultFormatterJsonArray implements ResultFormatter {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ResultFormatterJsonArray.class);
-    private static final String ENTITY_ONLY = "ResultFormat=dataArray is only valid for Entity or EntitySet";
-
-    private final PluginCoreModel pluginCoreModel;
-    private NavigationPropertyEntity npMultiDatastream;
+    private static final String ENTITY_ONLY = "$format=jsonarray is only valid for Entity or EntitySet";
 
     public ResultFormatterJsonArray(CoreSettings settings) {
-        pluginCoreModel = settings.getPluginManager().getPlugin(PluginCoreModel.class);
         LOGGER.debug("Creating a new ResultFormaterJsonArray.");
     }
 
     @Override
     public void preProcessRequest(ResourcePath path, Query query) throws IncorrectRequestException {
-        if (npMultiDatastream == null) {
-            npMultiDatastream = (NavigationPropertyEntity) pluginCoreModel.etObservation.getNavigationProperty("MultiDatastream");
-        }
-        if (!(path.getLastElement() instanceof PathElementEntitySet)
-                || path.isRef()) {
-            throw new IncorrectRequestException(ENTITY_ONLY);
-        }
-        if (!query.getSelect().isEmpty()) {
-            PathElement lastElement = path.getLastElement();
-            if (lastElement instanceof PathElementEntitySet pees && pees.getEntityType() == pluginCoreModel.etObservation) {
-                query.getSelect().add(pluginCoreModel.npDatastreamObservation);
-                if (npMultiDatastream != null) {
-                    query.getSelect().add(npMultiDatastream);
-                }
-            }
-        }
+
+        final PathElement last = path.getLastElement();
+        Exceptions.incorrectRequestIf(path.isRef(), ENTITY_ONLY);
+        Exceptions.incorrectRequestIf(!(last instanceof PathElementEntitySet || last instanceof PathElementEntity), ENTITY_ONLY);
     }
 
     @Override
     public FormatWriter format(ResourcePath path, Query query, Object result) {
-        if (EntitySet.class.isAssignableFrom(result.getClass())) {
-            EntitySet entitySet = (EntitySet) result;
+        if (result instanceof EntitySet entitySet) {
             return target -> JsonWriter.writeObject(target, JsonArrayResult.of(query, entitySet));
+        }
+        if (result instanceof Entity entity) {
+            return target -> JsonWriter.writeObject(target, JsonArrayResult.of(query, entity));
         }
         throw new IllegalArgumentException(ENTITY_ONLY);
     }

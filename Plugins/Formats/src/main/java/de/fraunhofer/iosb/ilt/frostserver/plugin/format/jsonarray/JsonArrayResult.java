@@ -36,6 +36,7 @@ import java.util.List;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonGenerator;
 
 /**
@@ -55,6 +56,7 @@ public class JsonArrayResult {
     private Query query;
     private String context;
     private Structure structure;
+    private Entity entity;
     private EntitySet entitySet;
 
     public void serialiseData(JsonGenerator gen) {
@@ -63,29 +65,41 @@ public class JsonArrayResult {
         gen.writeName(KEY_STRUCTURE);
         structure.serialise(gen);
 
+        if (entitySet != null) {
+            serialiseSet(gen);
+        } else {
+            gen.writeName(KEY_VALUE);
+            serialiseEntity(gen, entity);
+        }
+
+        gen.writeEndObject();
+    }
+
+    private void serialiseSet(JsonGenerator gen) throws JacksonException {
         long count = entitySet.getCount();
         if (count >= 0) {
             gen.writeNumberProperty(KEY_AT_COUNT, count);
         }
-
         gen.writeName(KEY_VALUE);
         gen.writeStartArray();
         for (Entity e : entitySet) {
-            gen.writeStartArray();
-            for (var element : structure.elements) {
-                element.serialiseData(e, gen);
-            }
-            gen.writeEndArray();
+            serialiseEntity(gen, e);
         }
         gen.writeEndArray();
-
         if (query.getMetadata() != Metadata.OFF) {
             String nextLink = entitySet.getNextLink();
             if (nextLink != null) {
                 gen.writeStringProperty(KEY_AT_NEXT_LINK, nextLink);
             }
         }
-        gen.writeEndObject();
+    }
+
+    private void serialiseEntity(JsonGenerator gen, Entity e) throws JacksonException {
+        gen.writeStartArray();
+        for (var element : structure.elements) {
+            element.serialiseData(e, gen);
+        }
+        gen.writeEndArray();
     }
 
     private static class Structure {
@@ -366,8 +380,16 @@ public class JsonArrayResult {
         }
     }
 
-    public static JsonArrayResult of(Query query, EntitySet entitySet) {
+    public static JsonArrayResult of(Query query, Entity entity) {
+        JsonArrayResult result = new JsonArrayResult();
+        result.query = query;
+        result.structure = Structure.of(query);
+        result.entity = entity;
+        result.context = query.getContext().getPrefixGen().getUrlPrefix() + "$metadata#" + entity.getType().plural + "/$entity";
+        return result;
+    }
 
+    public static JsonArrayResult of(Query query, EntitySet entitySet) {
         JsonArrayResult result = new JsonArrayResult();
         result.query = query;
         result.structure = Structure.of(query);

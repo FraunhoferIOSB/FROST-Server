@@ -41,7 +41,7 @@ import java.util.Set;
 import tools.jackson.databind.module.SimpleModule;
 
 /**
- *
+ * The JSON-Array plugin.
  */
 public class PluginJsonArray implements PluginResultFormat, PluginService, PluginRootDocument, ConfigDefaults {
 

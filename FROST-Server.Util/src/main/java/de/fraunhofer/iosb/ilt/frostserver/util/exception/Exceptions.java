@@ -60,6 +60,34 @@ public class Exceptions {
         return new IllegalArgumentException(replacePlaceholders(message, params));
     }
 
+    public static final void incorrectRequestIf(boolean predicate, String message, Object param1) throws IllegalArgumentException {
+        if (predicate) {
+            throw new IncorrectRequestException(replacePlaceholders(message, param1));
+        }
+    }
+
+    public static final void incorrectRequestIf(boolean predicate, String message, Object param1, Object param2) throws IllegalArgumentException {
+        if (predicate) {
+            throw new IncorrectRequestException(replacePlaceholders(message, param1, param2));
+        }
+    }
+
+    public static final void incorrectRequestIf(boolean predicate, String message, Object... params) throws IllegalArgumentException {
+        if (predicate) {
+            throw new IncorrectRequestException(replacePlaceholders(message, params));
+        }
+    }
+
+    public static final void incorrectRequestIf(boolean predicate, Supplier<String> message) throws IllegalArgumentException {
+        if (predicate) {
+            throw new IncorrectRequestException(message == null ? PREDICATE_FAILED : message.get());
+        }
+    }
+
+    public static final IncorrectRequestException incorrectRequest(String message, Object... params) {
+        return new IncorrectRequestException(replacePlaceholders(message, params));
+    }
+
     public static final void invalidSelfLinkIf(boolean predicate, String message, Object param1) throws InvalidSelfLinkException {
         if (predicate) {
             throw new InvalidSelfLinkException(replacePlaceholders(message, param1));
