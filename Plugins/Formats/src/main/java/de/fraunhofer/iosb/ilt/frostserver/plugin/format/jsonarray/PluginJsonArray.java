@@ -48,7 +48,7 @@ public class PluginJsonArray implements PluginResultFormat, PluginService, Plugi
     @DefaultValueBoolean(true)
     public static final String TAG_ENABLE_FORMAT_ARRAY = "formatJsonArray.enable";
 
-    private static final String REQUIREMENT_FORMAT_ARRAY = "http://www.opengis.net/spec/sta/2.0/req/format/jsonarray";
+    private static final String REQUIREMENT_FORMAT_ARRAY = "http://www.opengis.net/spec/sensorthings/extensions/2.0/req-class/format/jsonarray";
     /**
      * The "name" of the dataArray resultFormatter.
      */
