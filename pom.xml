@@ -123,7 +123,7 @@
         <version.maven.plugin.shade>3.6.2</version.maven.plugin.shade>
         <version.maven.plugin.sonar>5.9.0.7382</version.maven.plugin.sonar>
         <version.maven.plugin.source>3.4.0</version.maven.plugin.source>
-        <version.maven.plugin.spotless>3.11.0</version.maven.plugin.spotless>
+        <version.maven.plugin.spotless>3.12.0</version.maven.plugin.spotless>
         <version.maven.plugin.surefire>3.6.1</version.maven.plugin.surefire>
         <version.maven.plugin.war>3.5.1</version.maven.plugin.war>
 
@@ -132,12 +132,12 @@
         <version.paho>1.2.5</version.paho>
         <version.parsson>1.1.9</version.parsson>
         <version.postgis>2025.1.1</version.postgis>
-        <version.postgres>42.7.14</version.postgres>
+        <version.postgres>42.7.15</version.postgres>
         <version.prometheus>1.10.0</version.prometheus>
         <version.settings>1.2</version.settings>
         <version.slf4j-api>2.0.20</version.slf4j-api>
         <version.testcontainers>2.0.5</version.testcontainers>
-        <version.testcontainers-keycloak>4.4.0</version.testcontainers-keycloak>
+        <version.testcontainers-keycloak>4.4.1</version.testcontainers-keycloak>
         <version.time4j>5.9.4</version.time4j>
     </properties>
 
