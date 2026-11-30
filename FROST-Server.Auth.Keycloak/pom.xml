@@ -18,6 +18,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <root.basedir>${project.parent.basedir}</root.basedir>
         <version.bouncycastle>1.87</version.bouncycastle>
+        <version.jackson2>2.23.0</version.jackson2>
     </properties>
 
     <dependencies>
@@ -35,6 +36,16 @@
             <groupId>${project.groupId}</groupId>
             <artifactId>FROST-Server.Util</artifactId>
             <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-core</artifactId>
+            <version>${version.jackson2}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <version>${version.jackson2}</version>
         </dependency>
         <dependency>
             <groupId>commons-io</groupId>
