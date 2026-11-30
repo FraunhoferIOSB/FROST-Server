@@ -38,8 +38,6 @@ import org.slf4j.LoggerFactory;
 /**
  * Parser for multipart/mixed mime type stringContent, since Tomcat only handles
  * multipart/form-data.
- *
- * @author scf
  */
 public class MixedContent extends Batch<MultipartContent> implements MultipartContent {
 
@@ -47,7 +45,7 @@ public class MixedContent extends Batch<MultipartContent> implements MultipartCo
     public static final Pattern BOUNDARY_PATTERN = Pattern.compile(BOUNDARY_REGEX);
     public static final String HEADER_REGEX = "^([-A-Za-z]+):([^;]+)(; *)?";
     public static final Pattern HEADER_PATTERN = Pattern.compile(HEADER_REGEX);
-    public static final String SUB_HEADER_REGEX = "([-A-Za-z]+)=([^;]+)(; *)?";
+    public static final String SUB_HEADER_REGEX = "^([-A-Za-z]+)=([^;]+)(; *)?";
     public static final Pattern SUB_HEADER_PATTERN = Pattern.compile(SUB_HEADER_REGEX);
     private static final char[] BOUNDARY_CHARS = "-_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".toCharArray();
 
