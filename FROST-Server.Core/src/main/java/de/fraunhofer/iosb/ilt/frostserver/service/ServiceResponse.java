@@ -65,8 +65,21 @@ public interface ServiceResponse {
 
     public ServiceResponse setCode(int code);
 
+    /**
+     * An error message to be sent back to the user, in case the request could
+     * not complete.
+     *
+     * @return A user-friendly error message.
+     */
     public String getMessage();
 
+    /**
+     * Set an error message to be sent back to the user, in case the request
+     * could not complete.
+     *
+     * @param message A user-friendly error message.
+     * @return this.
+     */
     public ServiceResponse setMessage(String message);
 
     public ServiceResponse setStatus(int code, String message);
