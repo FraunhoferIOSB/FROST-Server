@@ -9,6 +9,10 @@ on:
         required: true
         default: 'v1.0.0'
 
+permissions:
+  contents: write
+  actions: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
