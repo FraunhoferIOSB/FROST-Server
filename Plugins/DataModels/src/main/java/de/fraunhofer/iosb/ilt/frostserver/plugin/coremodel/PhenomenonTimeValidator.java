@@ -19,11 +19,11 @@ package de.fraunhofer.iosb.ilt.frostserver.plugin.coremodel;
 
 import de.fraunhofer.iosb.ilt.frostserver.model.core.Entity;
 import de.fraunhofer.iosb.ilt.frostserver.model.core.EntityValidator;
-import de.fraunhofer.iosb.ilt.frostserver.model.ext.TimeInstant;
 import de.fraunhofer.iosb.ilt.frostserver.model.ext.TimeValue;
 import de.fraunhofer.iosb.ilt.frostserver.property.EntityPropertyMain;
 import de.fraunhofer.iosb.ilt.frostserver.util.exception.Exceptions;
 import de.fraunhofer.iosb.ilt.frostserver.util.exception.IncompleteEntityException;
+import net.time4j.SystemClock;
 
 /**
  * A Validator for Observation.phenomenonTime. Sets the phenomenonTime to the
@@ -40,7 +40,7 @@ public class PhenomenonTimeValidator implements EntityValidator {
             Exceptions.illegalArgumentIf(epPhenomenonTime == null, "No property {} found on entity type of {}", PluginCoreModel.NAME_EP_PHENOMENONTIME, entity);
         }
         if (entity.getProperty(epPhenomenonTime) == null) {
-            entity.setProperty(epPhenomenonTime, new TimeValue(TimeInstant.now()));
+            entity.setProperty(epPhenomenonTime, new TimeValue().setStart(SystemClock.currentMoment()));
         }
     }
 

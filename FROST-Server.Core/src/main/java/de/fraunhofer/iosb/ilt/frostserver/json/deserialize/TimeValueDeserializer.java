@@ -64,9 +64,11 @@ public class TimeValueDeserializer extends StdDeserializer<TimeValue> {
             return null;
         }
         try {
-            return new TimeValue(TimeInstant.parse(node));
+            final TimeInstant timeInstant = TimeInstant.parse(node);
+            return new TimeValue().setStart(timeInstant.getDateTime());
         } catch (IllegalArgumentException e) {
-            return new TimeValue(TimeInterval.parse(node));
+            final TimeInterval timeInterval = TimeInterval.parse(node);
+            return new TimeValue().setStart(timeInterval.getStart()).setEnd(timeInterval.getEnd());
         }
     }
 

@@ -84,14 +84,14 @@ public class ArrayValueHandlers {
         handlers.put("phenomenonTime", (Object value, Entity target) -> {
             try {
                 TimeInstant time = TimeInstant.parse(value.toString());
-                target.setProperty(pluginCoreModel.epPhenomenonTime, new TimeValue(time));
+                target.setProperty(pluginCoreModel.epPhenomenonTime, TimeValue.create(time));
                 return;
             } catch (Exception e) {
                 LOGGER.trace("Not a time instant: {}.", value);
             }
             try {
                 TimeInterval time = TimeInterval.parse(value.toString());
-                target.setProperty(pluginCoreModel.epPhenomenonTime, new TimeValue(time));
+                target.setProperty(pluginCoreModel.epPhenomenonTime, TimeValue.create(time));
                 return;
             } catch (Exception e) {
                 LOGGER.trace("Not a time interval: {}.", value);

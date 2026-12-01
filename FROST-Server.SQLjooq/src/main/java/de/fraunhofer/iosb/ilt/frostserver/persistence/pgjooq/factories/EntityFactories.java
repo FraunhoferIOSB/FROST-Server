@@ -40,7 +40,6 @@ import de.fraunhofer.iosb.ilt.frostserver.util.exception.NoSuchEntityException;
 import java.util.List;
 import java.util.Map;
 import net.time4j.Moment;
-import net.time4j.range.MomentInterval;
 import org.geojson.Crs;
 import org.geojson.Feature;
 import org.geojson.GeoJsonObject;
@@ -59,7 +58,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * @author scf
+ * Factory for creating entities from database rows.
  */
 public class EntityFactories {
 
@@ -203,12 +202,11 @@ public class EntityFactories {
             clause.put(endField, null);
             clause.put(startField, null);
         } else if (time.isInstant()) {
-            TimeInstant timeInstant = time.getInstant();
-            insertTimeInstant(clause, endField, timeInstant);
-            insertTimeInstant(clause, startField, timeInstant);
-        } else if (time.isInterval()) {
-            TimeInterval timeInterval = time.getInterval();
-            insertTimeInterval(clause, startField, endField, timeInterval);
+            clause.put(startField, time.getStart());
+            clause.put(endField, time.getStart());
+        } else {
+            clause.put(startField, time.getStart());
+            clause.put(endField, time.getEnd());
         }
     }
 
@@ -225,9 +223,8 @@ public class EntityFactories {
             clause.put(startField, null);
             clause.put(endField, null);
         } else {
-            MomentInterval interval = time.getInterval();
-            clause.put(startField, interval.getStartAsMoment());
-            clause.put(endField, interval.getEndAsMoment());
+            clause.put(startField, time.getStart());
+            clause.put(endField, time.getEnd());
         }
     }
 

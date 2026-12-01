@@ -17,6 +17,8 @@
  */
 package de.fraunhofer.iosb.ilt.frostserver.model.ext;
 
+import static de.fraunhofer.iosb.ilt.frostserver.model.ext.TimeInterval.EP_END_TIME;
+import static de.fraunhofer.iosb.ilt.frostserver.model.ext.TimeInterval.EP_START_TIME;
 import static de.fraunhofer.iosb.ilt.frostserver.property.StandardProperties.NAME_INTERVAL_END;
 import static de.fraunhofer.iosb.ilt.frostserver.property.StandardProperties.NAME_INTERVAL_START;
 
@@ -25,9 +27,12 @@ import de.fraunhofer.iosb.ilt.frostserver.property.EntityPropertyMain;
 import de.fraunhofer.iosb.ilt.frostserver.property.Property;
 import de.fraunhofer.iosb.ilt.frostserver.property.StandardProperties;
 import de.fraunhofer.iosb.ilt.frostserver.property.type.TypeComplex;
+import de.fraunhofer.iosb.ilt.frostserver.util.StringHelper;
+import de.fraunhofer.iosb.ilt.frostserver.util.exception.Exceptions;
 import java.time.Instant;
 import java.util.Objects;
 import net.time4j.Moment;
+import net.time4j.range.MomentInterval;
 
 /**
  * Common interface for time values. Needed as STA sometimes does not specify
@@ -38,22 +43,50 @@ public class TimeValue implements TimeObject, ComplexValue<TimeValue> {
     public static EntityPropertyMain<TimeInstant> EP_START_TIME = StandardProperties.EP_START_TIME;
     public static EntityPropertyMain<TimeInstant> EP_END_TIME = StandardProperties.EP_VALUE_END_TIME;
 
-    private TimeInstant instant;
-    private TimeInterval interval;
+    private Moment start;
+    private boolean startSet;
+    private Moment end;
+    private boolean endSet;
 
     public TimeValue() {
-        this.instant = null;
-        this.interval = null;
+        this.start = null;
+        this.end = null;
     }
 
-    public TimeValue(TimeInstant timeInstant) {
-        this.instant = timeInstant;
-        this.interval = null;
+    public static TimeValue create(Moment start) {
+        return new TimeValue().setStart(start);
     }
 
-    public TimeValue(TimeInterval timeInterval) {
-        this.instant = null;
-        this.interval = timeInterval;
+    public static TimeValue create(TimeInstant instant) {
+        return new TimeValue().setStart(instant.getDateTime());
+    }
+
+    public static TimeValue create(Moment start, Moment end) {
+        return new TimeValue().setStart(start).setEnd(end);
+    }
+
+    public static TimeValue create(TimeInterval interval) {
+        return new TimeValue().setStart(interval.getStart()).setEnd(interval.getEnd());
+    }
+
+    public Moment getStart() {
+        return start;
+    }
+
+    public TimeValue setStart(Moment start) {
+        this.start = start;
+        startSet = true;
+        return this;
+    }
+
+    public Moment getEnd() {
+        return end;
+    }
+
+    public TimeValue setEnd(Moment end) {
+        this.end = end;
+        endSet = true;
+        return this;
     }
 
     @Override
@@ -61,44 +94,26 @@ public class TimeValue implements TimeObject, ComplexValue<TimeValue> {
         return StandardProperties.STA_TIMEVALUE;
     }
 
-    public static TimeValue create(Moment start) {
-        return new TimeValue(TimeInstant.create(start));
-    }
-
-    public static TimeValue create(Moment start, Moment end) {
-        return new TimeValue(TimeInterval.create(start, end));
-    }
-
     public boolean isInstant() {
-        return instant != null;
-    }
-
-    public TimeInstant getInstant() {
-        return instant;
+        return end == null || end.equals(start);
     }
 
     public boolean isInterval() {
-        return interval != null;
+        return end != null && !end.equals(start);
     }
 
-    public TimeInterval getInterval() {
-        return interval;
+    public MomentInterval asInterval() {
+        return MomentInterval.between(start, end);
     }
 
     @Override
     public String asISO8601() {
-        return instant == null ? interval.asISO8601() : instant.asISO8601();
+        return isInterval() ? StringHelper.FORMAT_INTERVAL.print(asInterval()) : StringHelper.FORMAT_MOMENT.print(start);
     }
 
     @Override
     public boolean isEmpty() {
-        if (instant != null) {
-            return instant.isEmpty();
-        }
-        if (interval != null) {
-            return interval.isEmpty();
-        }
-        return true;
+        return start == null && end == null;
     }
 
     @Override
@@ -113,32 +128,28 @@ public class TimeValue implements TimeObject, ComplexValue<TimeValue> {
             return false;
         }
         final TimeValue other = (TimeValue) obj;
-        if (!Objects.equals(this.instant, other.instant)) {
+        if (!Objects.equals(this.start, other.start)) {
             return false;
         }
-        return Objects.equals(this.interval, other.interval);
+        return Objects.equals(this.end, other.end);
     }
 
     @Override
     public int hashCode() {
         int hash = 7;
-        hash = 67 * hash + Objects.hashCode(this.instant);
-        hash = 67 * hash + Objects.hashCode(this.interval);
+        hash = 67 * hash + Objects.hash(start, end);
         return hash;
     }
 
     @Override
     public <P> P getProperty(Property<P> property) {
-        if (property != EP_START_TIME && property != EP_END_TIME) {
-            throw new IllegalArgumentException("Unknown sub-property: " + property);
+        if (property == EP_START_TIME) {
+            return (P) start;
         }
-        if (isInterval()) {
-            return interval.getProperty(property);
-        } else if (property == EP_START_TIME) {
-            return (P) instant;
-        } else {
-            return null;
+        if (property == EP_END_TIME) {
+            return (P) end;
         }
+        throw Exceptions.illegalArgument("Unknown sub-property: {}", property);
     }
 
     @Override
@@ -149,40 +160,7 @@ public class TimeValue implements TimeObject, ComplexValue<TimeValue> {
         if (property == EP_END_TIME) {
             return setEnd(valueToMoment(value));
         }
-        throw new IllegalArgumentException("Unknown sub-property: " + property);
-
-    }
-
-    private TimeValue setEnd(Moment moment) {
-        if (instant != null) {
-            if (moment == null) {
-                return this;
-            }
-            // setting end on instant, convert to interval.
-            interval = TimeInterval.create(instant.getDateTime(), moment);
-            instant = null;
-        } else {
-            if (moment == null) {
-                // Removing end from interval, convert to instant
-                instant = TimeInstant.create(interval.getStart());
-                interval = null;
-            } else {
-                interval.setProperty(EP_END_TIME, moment);
-            }
-        }
-        return this;
-    }
-
-    private TimeValue setStart(Moment moment) {
-        if (moment == null) {
-            return this;
-        }
-        if (instant != null) {
-            instant = new TimeInstant(moment);
-        } else {
-            interval.setProperty(EP_START_TIME, moment);
-        }
-        return this;
+        throw Exceptions.illegalArgument("Unknown sub-property: {}", property);
     }
 
     private Moment valueToMoment(Object value) throws IllegalArgumentException {
@@ -211,7 +189,7 @@ public class TimeValue implements TimeObject, ComplexValue<TimeValue> {
                 return getProperty(EP_END_TIME);
 
             default:
-                throw new IllegalArgumentException("Unknown sub-property: " + name);
+                throw Exceptions.illegalArgument("Unknown sub-property: {}", name);
         }
     }
 
@@ -225,26 +203,18 @@ public class TimeValue implements TimeObject, ComplexValue<TimeValue> {
                 return setEnd(valueToMoment(value));
 
             default:
-                throw new IllegalArgumentException("Unknown sub-property: " + name);
+                throw Exceptions.illegalArgument("Unknown sub-property: {}", name);
         }
     }
 
     @Override
     public boolean isSetProperty(Property property) {
         if (property == EP_START_TIME) {
-            if (isInterval()) {
-                return interval.isSetProperty(EP_START_TIME);
-            } else {
-                return instant != null;
-            }
+            return startSet;
         }
 
         if (property == EP_END_TIME) {
-            if (isInterval()) {
-                return interval.isSetProperty(EP_END_TIME);
-            } else {
-                return false;
-            }
+            return endSet;
         }
         return false;
     }

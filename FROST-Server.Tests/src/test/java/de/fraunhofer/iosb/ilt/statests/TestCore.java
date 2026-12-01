@@ -267,7 +267,7 @@ public class TestCore {
             throw new IllegalStateException(ex);
         }
 
-        LOGGER.info("Server started.");
+        LOGGER.info("Server started: {}", serverSetting);
         httpServers.put(key, myServer);
 
         findImplementedVersions(serverSetting);

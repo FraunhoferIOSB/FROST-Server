@@ -715,7 +715,7 @@ class EntityFormatterTest {
         DefaultEntity entity = new DefaultEntity(pluginCoreModel.etObservation)
                 .setQuery(query)
                 .setPrimaryKeyValues(PkValue.of(1L))
-                .setProperty(pluginCoreModel.epPhenomenonTime, new TimeValue(TestHelper.createTimeInstantUTC(2014, 12, 31, 11, 59, 59)))
+                .setProperty(pluginCoreModel.epPhenomenonTime, TimeValue.create(TestHelper.createTimeInstantUTC(2014, 12, 31, 11, 59, 59)))
                 .setProperty(pluginCoreModel.npDatastreamObservation, new DefaultEntity(pluginCoreModel.etDatastream, PkValue.of(1)))
                 .setProperty(pluginCoreModel.npFeatureOfInterestObservation, new DefaultEntity(pluginCoreModel.etFeatureOfInterest, PkValue.of(1)))
                 .setProperty(pluginCoreModel.epResultTime, TestHelper.createTimeInstantUTC(2014, 12, 31, 19, 59, 59))
@@ -743,7 +743,7 @@ class EntityFormatterTest {
                 .setPrimaryKeyValues(PkValue.of(1L))
                 .setProperty(pluginCoreModel.npDatastreamObservation, new DefaultEntity(pluginCoreModel.etDatastream, PkValue.of(1)))
                 .setProperty(pluginCoreModel.npFeatureOfInterestObservation, new DefaultEntity(pluginCoreModel.etFeatureOfInterest, PkValue.of(1)))
-                .setProperty(pluginCoreModel.epPhenomenonTime, new TimeValue(TestHelper.createTimeInstantUTC(2014, 12, 31, 11, 59, 59)))
+                .setProperty(pluginCoreModel.epPhenomenonTime, TimeValue.create(TestHelper.createTimeInstantUTC(2014, 12, 31, 11, 59, 59)))
                 .setProperty(pluginCoreModel.epResultTime, TestHelper.createTimeInstantUTC(2014, 12, 31, 19, 59, 59))
                 .setProperty(pluginCoreModel.epResult, null);
         final String value = JsonWriter.writeEntity(entity);
@@ -770,7 +770,7 @@ class EntityFormatterTest {
                 .setPrimaryKeyValues(PkValue.of(1L))
                 .setProperty(pluginCoreModel.npDatastreamObservation, new DefaultEntity(pluginCoreModel.etDatastream, PkValue.of(1)))
                 .setProperty(pluginCoreModel.npFeatureOfInterestObservation, new DefaultEntity(pluginCoreModel.etFeatureOfInterest, PkValue.of(1)))
-                .setProperty(pluginCoreModel.epPhenomenonTime, new TimeValue(TestHelper.createTimeInstantUTC(2014, 12, 31, 11, 59, 59)))
+                .setProperty(pluginCoreModel.epPhenomenonTime, TimeValue.create(TestHelper.createTimeInstantUTC(2014, 12, 31, 11, 59, 59)))
                 .setProperty(pluginCoreModel.epResultTime, new TimeInstant(null))
                 .setProperty(pluginCoreModel.epResult, "70.4");
         compareJson(expResult, JsonWriter.writeEntity(entity));

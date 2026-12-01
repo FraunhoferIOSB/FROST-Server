@@ -193,4 +193,9 @@ public class ServerSettings {
         return MQTT_TIMEOUT_MS;
     }
 
+    @Override
+    public String toString() {
+        return getServiceRootUrl();
+    }
+
 }

@@ -250,7 +250,7 @@ class EntityParserTest {
                   "Datastream":{"@iot.id":100}
                 }""";
         Entity expectedResult = new DefaultEntity(pluginCoreModel.etObservation)
-                .setProperty(pluginCoreModel.epPhenomenonTime, new TimeValue(createTimeInstantUTC(2015, 04, 13, 0, 0, 0)))
+                .setProperty(pluginCoreModel.epPhenomenonTime, TimeValue.create(createTimeInstantUTC(2015, 04, 13, 0, 0, 0)))
                 .setProperty(pluginCoreModel.epResultTime, createTimeInstantUTC(2015, 04, 13, 0, 0, 05))
                 .setProperty(pluginCoreModel.epResult, 38)
                 .setProperty(pluginCoreModel.npDatastreamObservation, new DefaultEntity(pluginCoreModel.etDatastream)
@@ -265,7 +265,7 @@ class EntityParserTest {
                   "MultiDatastream":{"@iot.id":100}
                 }""";
         expectedResult = new DefaultEntity(pluginCoreModel.etObservation)
-                .setProperty(pluginCoreModel.epPhenomenonTime, new TimeValue(createTimeInstantUTC(2015, 04, 13, 0, 0, 0)))
+                .setProperty(pluginCoreModel.epPhenomenonTime, TimeValue.create(createTimeInstantUTC(2015, 04, 13, 0, 0, 0)))
                 .setProperty(pluginCoreModel.epResultTime, createTimeInstantUTC(2015, 04, 13, 0, 0, 05))
                 .setProperty(pluginCoreModel.epResult, 38)
                 .setProperty(npMultiDatastreamObservation, new DefaultEntity(etMultiDatastream)
@@ -283,7 +283,7 @@ class EntityParserTest {
                   "FeatureOfInterest":{"@iot.id": 14269}
                 }""";
         Entity expectedResult = new DefaultEntity(pluginCoreModel.etObservation)
-                .setProperty(pluginCoreModel.epPhenomenonTime, new TimeValue(createTimeInstantUTC(2015, 04, 13, 0, 0, 0)))
+                .setProperty(pluginCoreModel.epPhenomenonTime, TimeValue.create(createTimeInstantUTC(2015, 04, 13, 0, 0, 0)))
                 .setProperty(pluginCoreModel.epResultTime, createTimeInstantUTC(2015, 04, 13, 0, 0, 05))
                 .setProperty(pluginCoreModel.epResult, 38)
                 .setProperty(pluginCoreModel.npFeatureOfInterestObservation, new DefaultEntity(pluginCoreModel.etFeatureOfInterest)
@@ -307,7 +307,7 @@ class EntityParserTest {
                   "Datastream":{"@iot.id": 14314}
                 }""";
         Entity expectedResult = new DefaultEntity(pluginCoreModel.etObservation)
-                .setProperty(pluginCoreModel.epPhenomenonTime, new TimeValue(createTimeInstantUTC(2015, 04, 13, 0, 0, 0)))
+                .setProperty(pluginCoreModel.epPhenomenonTime, TimeValue.create(createTimeInstantUTC(2015, 04, 13, 0, 0, 0)))
                 .setProperty(pluginCoreModel.epResultTime, createTimeInstantUTC(2015, 04, 13, 0, 0, 05))
                 .setProperty(pluginCoreModel.epResult, 99)
                 .setProperty(pluginCoreModel.npFeatureOfInterestObservation, new DefaultEntity(pluginCoreModel.etFeatureOfInterest)

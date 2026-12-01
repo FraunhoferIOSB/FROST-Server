@@ -40,17 +40,23 @@ public class TimeInterval implements TimeObject, ComplexValue<TimeInterval> {
     public static EntityPropertyMain<TimeInstant> EP_START_TIME = StandardProperties.EP_START_TIME;
     public static EntityPropertyMain<TimeInstant> EP_END_TIME = StandardProperties.EP_INTERVAL_END_TIME;
 
-    private MomentInterval interval;
+    private Moment start;
+    private Moment end;
 
     public TimeInterval() {
-        this.interval = MomentInterval.between(Moment.nowInSystemTime(), Moment.nowInSystemTime());
+    }
+
+    public TimeInterval(Moment start, Moment end) {
+        this.start = start;
+        this.end = end;
     }
 
     public TimeInterval(MomentInterval interval) {
         if (interval == null) {
             throw new IllegalArgumentException("Interval must be non-null");
         }
-        this.interval = interval;
+        start = interval.getStartAsMoment();
+        end = interval.getEndAsMoment();
     }
 
     @Override
@@ -60,7 +66,7 @@ public class TimeInterval implements TimeObject, ComplexValue<TimeInterval> {
 
     @Override
     public int hashCode() {
-        return Objects.hash(interval);
+        return Objects.hash(start, end);
     }
 
     @Override
@@ -75,7 +81,10 @@ public class TimeInterval implements TimeObject, ComplexValue<TimeInterval> {
             return false;
         }
         final TimeInterval other = (TimeInterval) obj;
-        return Objects.equals(this.interval, other.interval);
+        if (!Objects.equals(this.start, other.start)) {
+            return false;
+        }
+        return Objects.equals(this.end, other.end);
     }
 
     public static TimeInterval create(Moment start, Moment end) {
@@ -90,18 +99,29 @@ public class TimeInterval implements TimeObject, ComplexValue<TimeInterval> {
         }
     }
 
-    public MomentInterval getInterval() {
-        return interval;
+    public MomentInterval asInterval() {
+        return MomentInterval.between(start, end);
     }
 
     @Override
     public boolean isEmpty() {
-        return interval == null;
+        return start == null && end == null;
     }
 
     @Override
     public String asISO8601() {
-        return StringHelper.FORMAT_INTERVAL.print(interval);
+        if (start == null || end == null) {
+            // Partial interval
+            if (start != null) {
+                return StringHelper.FORMAT_MOMENT.print(start);
+            }
+            if (end != null) {
+                return StringHelper.FORMAT_MOMENT.print(end);
+            }
+            return null;
+        } else {
+            return StringHelper.FORMAT_INTERVAL.print(asInterval());
+        }
     }
 
     @Override
@@ -110,22 +130,32 @@ public class TimeInterval implements TimeObject, ComplexValue<TimeInterval> {
     }
 
     public Moment getStart() {
-        return interval.getStartAsMoment();
+        return start;
+    }
+
+    public TimeInterval setStart(Moment start) {
+        this.start = start;
+        return this;
     }
 
     public Moment getEnd() {
-        return interval.getEndAsMoment();
+        return end;
+    }
+
+    public TimeInterval setEnd(Moment end) {
+        this.end = end;
+        return this;
     }
 
     @Override
     public Object getProperty(String name) {
         switch (name) {
             case NAME_INTERVAL_START -> {
-                return interval.getStartAsMoment();
+                return start;
             }
 
             case NAME_INTERVAL_END -> {
-                return interval.getEndAsMoment();
+                return end;
             }
 
             default ->
@@ -152,10 +182,10 @@ public class TimeInterval implements TimeObject, ComplexValue<TimeInterval> {
     @Override
     public <P> P getProperty(Property<P> property) {
         if (property == EP_START_TIME) {
-            return (P) interval.getStartAsMoment();
+            return (P) start;
         }
         if (property == EP_END_TIME) {
-            return (P) interval.getEndAsMoment();
+            return (P) end;
         }
         throw new IllegalArgumentException("Unknown sub-property: " + property);
     }
@@ -177,11 +207,11 @@ public class TimeInterval implements TimeObject, ComplexValue<TimeInterval> {
                 throw new IllegalArgumentException("TimeInterval only accepts Moment or Instant, not " + value.getClass().getName());
         }
         if (property == EP_START_TIME) {
-            interval = interval.withStart(moment);
+            start = moment;
             return this;
         }
         if (property == EP_END_TIME) {
-            interval = interval.withEnd(moment).withOpenEnd();
+            end = moment;
             return this;
         }
         throw new IllegalArgumentException("Unknown sub-property: " + property);

@@ -23,7 +23,6 @@ import static de.fraunhofer.iosb.ilt.frostserver.property.StandardProperties.NAM
 import de.fraunhofer.iosb.ilt.frostserver.model.ext.TimeValue;
 import de.fraunhofer.iosb.ilt.frostserver.util.StringHelper;
 import net.time4j.Moment;
-import net.time4j.range.MomentInterval;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.databind.SerializationContext;
@@ -43,10 +42,11 @@ public class TimeValueSerializer extends ValueSerializer<TimeValue> {
             if (value.isInstant()) {
                 gen.writePOJOProperty(NAME_INTERVAL_START, value.asISO8601());
             } else {
-                final MomentInterval interval = value.getInterval().getInterval();
-                final Moment start = interval.getStartAsMoment();
-                final Moment end = interval.getEndAsMoment();
-                gen.writePOJOProperty(NAME_INTERVAL_START, StringHelper.FORMAT_MOMENT.print(start));
+                final Moment start = value.getStart();
+                final Moment end = value.getEnd();
+                if (start != null) {
+                    gen.writePOJOProperty(NAME_INTERVAL_START, StringHelper.FORMAT_MOMENT.print(start));
+                }
                 if (end != null && !start.equals(end)) {
                     gen.writePOJOProperty(NAME_INTERVAL_END, StringHelper.FORMAT_MOMENT.print(end));
                 }

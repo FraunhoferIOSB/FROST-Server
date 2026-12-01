@@ -868,9 +868,22 @@ public class PropertyFieldRegistry<T extends StaMainTable<T>> {
 
         @Override
         public void convert(U table, Record input, ComplexValue<?> entity, DataSize dataSize) {
-            entity.setProperty(property, Utils.intervalFromTimes(
-                    (Moment) input.get(factoryStart.get(table)),
-                    (Moment) input.get(factoryEnd.get(table))));
+            int startIdx = input.indexOf(factoryStart.get(table));
+            int endIdx = input.indexOf(factoryEnd.get(table));
+            if (startIdx < 0 && endIdx < 0) {
+                return;
+            }
+            TimeInterval interval = new TimeInterval();
+            if (startIdx >= 0) {
+                interval.setStart((Moment) input.get(startIdx));
+            }
+            if (endIdx >= 0) {
+                interval.setEnd((Moment) input.get(endIdx));
+            }
+            if (interval.isEmpty()) {
+                return;
+            }
+            entity.setProperty(property, interval);
         }
 
         @Override
@@ -901,7 +914,7 @@ public class PropertyFieldRegistry<T extends StaMainTable<T>> {
         public void convert(U table, Record input, ComplexValue<?> entity, DataSize dataSize) {
             entity.setProperty(
                     property,
-                    Utils.instantFromTime((Moment) input.get(factory.get(table))));
+                    new TimeInstant((Moment) input.get(factory.get(table))));
         }
 
         @Override
@@ -932,11 +945,19 @@ public class PropertyFieldRegistry<T extends StaMainTable<T>> {
 
         @Override
         public void convert(U table, Record input, ComplexValue<?> entity, DataSize dataSize) {
-            entity.setProperty(
-                    property,
-                    Utils.valueFromTimes(
-                            (Moment) input.get(factoryStart.get(table)),
-                            (Moment) input.get(factoryEnd.get(table))));
+            int startIdx = input.indexOf(factoryStart.get(table));
+            int endIdx = input.indexOf(factoryEnd.get(table));
+            if (startIdx < 0 && endIdx < 0) {
+                return;
+            }
+            TimeValue timeValue = new TimeValue();
+            if (startIdx >= 0) {
+                timeValue.setStart((Moment) input.get(startIdx));
+            }
+            if (endIdx >= 0) {
+                timeValue.setEnd((Moment) input.get(endIdx));
+            }
+            entity.setProperty(property, timeValue);
         }
 
         @Override

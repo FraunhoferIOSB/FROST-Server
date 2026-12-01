@@ -25,6 +25,7 @@
     <logger name="de.fraunhofer.iosb.ilt.frostserver.mqtt.SubscriptionSetDirectParent" level="INFO"/>
     <logger name="de.fraunhofer.iosb.ilt.frostserver.parser" level="OFF"/>
     <logger name="de.fraunhofer.iosb.ilt.frostserver.persistence" level="wARN"/>
+    <logger name="de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.QueryBuilder" level="INFO"/>
     <logger name="de.fraunhofer.iosb.ilt.frostserver.plugin" level="WARN"/>
     <logger name="de.fraunhofer.iosb.ilt.frostserver.service.PluginManager" level="WARN"/>
     <logger name="de.fraunhofer.iosb.ilt.frostserver.service.Service" level="INFO"/>

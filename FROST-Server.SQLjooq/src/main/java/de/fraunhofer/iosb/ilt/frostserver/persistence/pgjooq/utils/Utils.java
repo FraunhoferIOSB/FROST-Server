@@ -17,19 +17,11 @@
  */
 package de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.utils;
 
-import static java.time.ZoneOffset.UTC;
-import static net.time4j.TemporalType.INSTANT;
-
 import de.fraunhofer.iosb.ilt.frostserver.json.deserialize.custom.GeoJsonDeserializier;
-import de.fraunhofer.iosb.ilt.frostserver.model.ext.TimeInstant;
-import de.fraunhofer.iosb.ilt.frostserver.model.ext.TimeInterval;
-import de.fraunhofer.iosb.ilt.frostserver.model.ext.TimeValue;
 import de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.bindings.JsonValue;
 import de.fraunhofer.iosb.ilt.frostserver.query.OrderBy;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import net.time4j.Moment;
 import org.geolatte.common.dataformats.json.jackson.JsonMapper;
 import org.jooq.Field;
 import org.jooq.OrderField;
@@ -62,36 +54,6 @@ public class Utils {
             geoJsonMapper = new JsonMapper();
         }
         return geoJsonMapper;
-    }
-
-    public static TimeInterval intervalFromTimes(Moment timeStart, Moment timeEnd) {
-        if (timeStart == null) {
-            timeStart = INSTANT.translate(LocalDateTime.MAX.toInstant(UTC));
-        }
-        if (timeEnd == null) {
-            timeEnd = INSTANT.translate(LocalDateTime.MIN.toInstant(UTC));
-        }
-        if (timeEnd.isBefore(timeStart)) {
-            return null;
-        }
-        return TimeInterval.create(timeStart, timeEnd);
-    }
-
-    public static TimeInstant instantFromTime(Moment time) {
-        if (time == null) {
-            return new TimeInstant(null);
-        }
-        return new TimeInstant(time);
-    }
-
-    public static TimeValue valueFromTimes(Moment timeStart, Moment timeEnd) {
-        if (timeStart == null && timeEnd == null) {
-            return null;
-        }
-        if (timeEnd == null || timeEnd.equals(timeStart)) {
-            return new TimeValue(instantFromTime(timeStart));
-        }
-        return new TimeValue(intervalFromTimes(timeStart, timeEnd));
     }
 
     public static Object locationFromEncoding(String encodingType, JsonNode location) {

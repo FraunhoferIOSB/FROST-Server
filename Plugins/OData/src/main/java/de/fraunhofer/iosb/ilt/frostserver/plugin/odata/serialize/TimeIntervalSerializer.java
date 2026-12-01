@@ -23,7 +23,6 @@ import static de.fraunhofer.iosb.ilt.frostserver.util.StringHelper.FORMAT_MOMENT
 
 import de.fraunhofer.iosb.ilt.frostserver.model.ext.TimeInterval;
 import net.time4j.Moment;
-import net.time4j.range.MomentInterval;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.databind.SerializationContext;
@@ -40,11 +39,14 @@ public class TimeIntervalSerializer extends ValueSerializer<TimeInterval> {
             gen.writeNull();
         } else {
             gen.writeStartObject();
-            final MomentInterval interval = value.getInterval();
-            final Moment start = interval.getStartAsMoment();
-            final Moment end = interval.getEndAsMoment();
-            gen.writePOJOProperty(NAME_INTERVAL_START, FORMAT_MOMENT.print(start));
-            gen.writePOJOProperty(NAME_INTERVAL_END, FORMAT_MOMENT.print(end));
+            final Moment start = value.getStart();
+            final Moment end = value.getEnd();
+            if (start != null) {
+                gen.writePOJOProperty(NAME_INTERVAL_START, FORMAT_MOMENT.print(start));
+            }
+            if (end != null) {
+                gen.writePOJOProperty(NAME_INTERVAL_END, FORMAT_MOMENT.print(end));
+            }
             gen.writeEndObject();
         }
     }
