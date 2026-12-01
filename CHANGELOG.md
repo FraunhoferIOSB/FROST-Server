@@ -3,6 +3,7 @@
 ## Version 2.8.4-SNAPSHOT
 
 **Internal changes & Bugfixes**
+* Fixed mixed versions of Netty being included, breaking MQTT-Websockets.
 * Fixed the STA 2.0 Actuation model defining TaskingCapability/Tasks as a single entity instead
   of a set. Requesting the Tasks of a TaskingCapability that has more than one Task failed.
 * Fixed MQTT subscriptions turning off alwaysOrderbyId for the whole server. Collection
