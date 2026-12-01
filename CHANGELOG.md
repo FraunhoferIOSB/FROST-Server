@@ -1,6 +1,6 @@
 # Changelog
 
-## Version 2.8.4-SNAPSHOT
+## Version 2.8.4
 
 **Internal changes & Bugfixes**
 * Fixed liquibase files of the Projects plugin.
