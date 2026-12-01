@@ -58,8 +58,8 @@
     <include relativeToChangelogFile="true" file="tableFeatureProjects.xml" />
     <include relativeToChangelogFile="true" file="tableActuatorProjects.xml" />
     <include relativeToChangelogFile="true" file="tableUserRoles.xml" />
-    <include relativeToChangelogFile="true" file="foreignKeys.xml" />
     <include relativeToChangelogFile="true" file="data.xml" />
+    <include relativeToChangelogFile="true" file="foreignKeys.xml" />
 
 </databaseChangeLog>
 
