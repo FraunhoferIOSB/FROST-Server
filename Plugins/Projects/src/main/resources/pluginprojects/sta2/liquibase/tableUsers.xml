@@ -23,31 +23,13 @@
 
     <changeSet author="generated" id="2026-06-11-users-1" objectQuotingStrategy="QUOTE_ALL_OBJECTS">
         <preConditions onFail="MARK_RAN">
-            <changeLogPropertyDefined property="id-User" value="LONG" />
             <not>
                 <tableExists tableName="users" />
             </not>
         </preConditions>
         <createTable tableName="users">
-            <column name="user_name" type="${idTypeLong}" autoIncrement="true">
+            <column name="user_name" type="VARCHAR(36)">
                 <constraints primaryKey="true" primaryKeyName="pk_users" />
-            </column>
-        </createTable>
-    </changeSet>
-
-    <changeSet author="generated" id="2026-06-11-users-2" objectQuotingStrategy="QUOTE_ALL_OBJECTS">
-        <preConditions onFail="MARK_RAN">
-            <or>
-                <changeLogPropertyDefined property="id-User" value="STRING" />
-                <changeLogPropertyDefined property="id-User" value="UUID" />
-            </or>
-            <not>
-                <tableExists tableName="users" />
-            </not>
-        </preConditions>
-        <createTable tableName="users">
-            <column name="user_name" type="${idType-User}" defaultValueComputed="${defaultValueComputed-User}">
-                <constraints primaryKey="true" primaryKeyName="pk_users"/>
             </column>
         </createTable>
     </changeSet>

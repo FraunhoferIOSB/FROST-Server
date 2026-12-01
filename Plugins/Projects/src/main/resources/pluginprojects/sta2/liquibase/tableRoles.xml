@@ -23,31 +23,13 @@
 
     <changeSet author="generated" id="2026-06-11-roles-1" objectQuotingStrategy="QUOTE_ALL_OBJECTS">
         <preConditions onFail="MARK_RAN">
-            <changeLogPropertyDefined property="id-Role" value="LONG" />
             <not>
                 <tableExists tableName="roles" />
             </not>
         </preConditions>
         <createTable tableName="roles">
-            <column name="role_name" type="${idTypeLong}" autoIncrement="true">
+            <column name="role_name" type="VARCHAR(36)">
                 <constraints primaryKey="true" primaryKeyName="pk_roles" />
-            </column>
-        </createTable>
-    </changeSet>
-
-    <changeSet author="generated" id="2026-06-11-roles-2" objectQuotingStrategy="QUOTE_ALL_OBJECTS">
-        <preConditions onFail="MARK_RAN">
-            <or>
-                <changeLogPropertyDefined property="id-Role" value="STRING" />
-                <changeLogPropertyDefined property="id-Role" value="UUID" />
-            </or>
-            <not>
-                <tableExists tableName="roles" />
-            </not>
-        </preConditions>
-        <createTable tableName="roles">
-            <column name="role_name" type="${idType-Role}" defaultValueComputed="${defaultValueComputed-Role}">
-                <constraints primaryKey="true" primaryKeyName="pk_roles"/>
             </column>
         </createTable>
     </changeSet>
