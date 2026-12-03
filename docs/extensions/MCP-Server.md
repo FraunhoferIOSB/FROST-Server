@@ -56,7 +56,7 @@ API path and query language:
 
 | Tool | Purpose |
 |---|---|
-| `frost_get` | Read any resource by path (entity, entity set, index, property, `$value`). |
+| `frost_get` | Read any resource by path (entity, entity set, index, property, `$value`, `$metadata` document). |
 | `frost_query` | Query an entity set with the full STA query language (`$filter`, `$select`, `$expand`, `$orderby`, `$top`, `$skip`, `$count`), passing the query parts as arguments. |
 | `frost_create` | Create entities (deep inserts supported). |
 | `frost_update` | Patch entities: `mode=patch` sends the changed properties, `mode=changeset` sends an RFC 6902 JSON Patch. |
@@ -105,7 +105,7 @@ MCP resources give the agent orientation about the server and its data model:
 | `frost://index` | The STA index document, as served on `/v1.1`. |
 | `frost://model` | The complete model: all entity types, with key, property and navigation summaries. |
 | `frost://model/{entitySet}` | Details for one entity set: properties, navigation properties, key. |
-| `frost://sta/{path}` | Any STA resource, e.g. `frost://sta/Things(1)`, with the MCP limits applied. |
+| `frost://sta/{path}` | Any STA resource, e.g. `frost://sta/Things(1)` or `frost://sta/$metadata`, with the MCP limits applied. |
 
 Since the FROST data model is pluggable, the model resources are generated at server
 start-up from the actual model in the database, and are not limited to the standard

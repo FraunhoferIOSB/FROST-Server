@@ -17,6 +17,7 @@
  */
 package de.fraunhofer.iosb.ilt.frostserver.mcp.tool;
 
+import static de.fraunhofer.iosb.ilt.frostserver.plugin.odata.PluginOData.REQUEST_TYPE_METADATA;
 import static de.fraunhofer.iosb.ilt.frostserver.util.Constants.VALUE_ID_TYPE_LONG;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -30,14 +31,23 @@ import de.fraunhofer.iosb.ilt.frostserver.mcp.util.StaJsonHelper;
 import de.fraunhofer.iosb.ilt.frostserver.parser.query.DefaultFunctions;
 import de.fraunhofer.iosb.ilt.frostserver.query.Query;
 import de.fraunhofer.iosb.ilt.frostserver.request.ServiceContext;
+import de.fraunhofer.iosb.ilt.frostserver.request.ServiceRequest;
 import de.fraunhofer.iosb.ilt.frostserver.request.Version;
+import de.fraunhofer.iosb.ilt.frostserver.service.InitResult;
+import de.fraunhofer.iosb.ilt.frostserver.service.PluginManager;
+import de.fraunhofer.iosb.ilt.frostserver.service.RequestTypeUtils;
+import de.fraunhofer.iosb.ilt.frostserver.service.Service;
+import de.fraunhofer.iosb.ilt.frostserver.service.ServiceResponse;
 import de.fraunhofer.iosb.ilt.frostserver.service.ServiceResponseDefault;
 import de.fraunhofer.iosb.ilt.frostserver.settings.CoreSettings;
 import de.fraunhofer.iosb.ilt.frostserver.settings.McpSettings;
+import de.fraunhofer.iosb.ilt.frostserver.util.HttpMethod;
 import de.fraunhofer.iosb.ilt.frostserver.util.user.PrincipalExtended;
 import io.modelcontextprotocol.spec.McpError;
 import io.modelcontextprotocol.spec.McpSchema;
 import io.modelcontextprotocol.spec.McpSchema.ErrorCodes;
+import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.SequencedSet;
@@ -48,9 +58,10 @@ import org.junit.jupiter.api.Test;
 /**
  * Unit tests for FrostToolHandler: version resolution, the read gate, tool
  * gating, query validation with MCP caps (maxTop clamping, implicit top,
- * explicit $count passthrough), query-string round-tripping and result mapping (success,
- * STA error re-keying, payload byte cap). The Service execution itself needs
- * persistence and stays covered by the Tests-module McpSmokeTest.
+ * explicit $count passthrough), query-string round-tripping, $metadata routing
+ * (path detection, request-type resolution, JSON-only query) and result mapping
+ * (success, STA error re-keying, payload byte cap). The Service execution itself
+ * needs persistence and stays covered by the Tests-module McpSmokeTest.
  */
 class FrostToolHandlerTest {
 
@@ -184,6 +195,82 @@ class FrostToolHandlerTest {
     }
 
     @Test
+    void testIsMetadataPath() {
+        assertTrue(FrostToolHandler.isMetadataPath("$metadata"), "$metadata is a metadata path.");
+        assertTrue(FrostToolHandler.isMetadataPath("/$metadata"), "/$metadata is a metadata path.");
+        assertFalse(FrostToolHandler.isMetadataPath(null), "null is never a metadata path.");
+        assertFalse(FrostToolHandler.isMetadataPath(""), "The empty path is the index document, not metadata.");
+        assertFalse(FrostToolHandler.isMetadataPath("/"), "The index document is not metadata.");
+        assertFalse(FrostToolHandler.isMetadataPath("Houses"), "Entity sets are regular paths.");
+        assertFalse(FrostToolHandler.isMetadataPath("Houses(1)/$metadata"), "Inner paths are no metadata paths; the document lives at the version root.");
+        assertFalse(FrostToolHandler.isMetadataPath("$metadataThing"), "Only the exact string counts as metadata path.");
+        assertFalse(FrostToolHandler.isMetadataPath("$METADATA"), "STA paths are case-sensitive.");
+    }
+
+    @Test
+    void testResolveReadRequestTypeUnserved() {
+        assertEquals(Version.INTERNAL, version);
+        assertEquals(RequestTypeUtils.READ, handler.resolveReadRequestType(version, null), "Index document reads are READs.");
+        assertEquals(RequestTypeUtils.READ, handler.resolveReadRequestType(version, ""));
+        assertEquals(RequestTypeUtils.READ, handler.resolveReadRequestType(version, "/"));
+        assertEquals(RequestTypeUtils.READ, handler.resolveReadRequestType(version, "Houses"));
+        assertEquals(RequestTypeUtils.READ, handler.resolveReadRequestType(version, "Houses(1)/name/$value"));
+        assertEquals(RequestTypeUtils.READ, handler.resolveReadRequestType(version, "Houses(1)/$metadata"),
+                "Inner metadata paths take the parse route, like every other path.");
+        assertNull(handler.resolveReadRequestType(version, "$metadata"),
+                "The test model serves no $metadata; the request type must resolve to null, signalling a 404.");
+        assertNull(handler.resolveReadRequestType(version, "/$metadata"));
+    }
+
+    @Test
+    void testResolveReadRequestTypeServed() {
+        final CoreSettings metaCore = new CoreSettings();
+        final TestModelMcp metaModel = new TestModelMcp();
+        metaModel.initModel(metaCore.getModelRegistry(), VALUE_ID_TYPE_LONG);
+        metaModel.init(metaCore);
+        metaCore.getModelRegistry().initFinalise();
+        final FakeMetadataPlugin metadataPlugin = new FakeMetadataPlugin();
+        metadataPlugin.init(metaCore);
+        final McpSettings metaMcp = new McpSettings(metaCore, metaCore.getSettings().getSubSettings(McpSettings.PREFIX_MCP));
+        final FrostToolHandler metaHandler = new FrostToolHandler(metaCore, metaMcp);
+        final Version metaVersion = metaHandler.resolveVersion(null);
+        assertEquals(REQUEST_TYPE_METADATA, metaHandler.resolveReadRequestType(metaVersion, "$metadata"),
+                "With a metadata plugin registered the $metadata request type is served.");
+        assertEquals(REQUEST_TYPE_METADATA, metaHandler.resolveReadRequestType(metaVersion, "/$metadata"));
+        assertEquals(RequestTypeUtils.READ, metaHandler.resolveReadRequestType(metaVersion, "Houses"),
+                "Regular paths stay READs.");
+        assertNull(new FrostToolHandler(coreSettings, metaMcp).resolveReadRequestType(version, "$metadata"),
+                "The shared test handler still serves no $metadata.");
+    }
+
+    @Test
+    void testParseAndValidateQuerySkipsMetadata() {
+        assertNull(handler.parseAndValidateQuery(context, version, PrincipalExtended.ANONYMOUS_PRINCIPAL, "$metadata", null),
+                "The $metadata path is never parsed; the query is built by metadataQueryFrom instead.");
+        assertNull(handler.parseAndValidateQuery(context, version, PrincipalExtended.ANONYMOUS_PRINCIPAL, "/$metadata", null));
+        assertNull(handler.parseAndValidateQuery(context, version, PrincipalExtended.ANONYMOUS_PRINCIPAL, "$metadata", "$top=5"),
+                "Query options on $metadata paths are not parsed here.");
+        expectInvalidParams(
+                () -> handler.parseAndValidateQuery(context, version, PrincipalExtended.ANONYMOUS_PRINCIPAL, "$metadataThing", null),
+                "Anything else is parsed, and must remain a -32602 path error.");
+    }
+
+    @Test
+    void testMetadataQueryFrom() {
+        assertEquals("$format=json", handler.metadataQueryFrom(null), "Without a query the document is fetched as JSON.");
+        assertEquals("$format=json", handler.metadataQueryFrom(""));
+        assertEquals("$format=json", handler.metadataQueryFrom("$format=json"), "An explicit $format=json is honoured.");
+        assertEquals("$format=json", handler.metadataQueryFrom(" $format=JSON "),
+                "The explicit $format=json is recognised trimmed and case-insensitively.");
+        expectInvalidParams(() -> handler.metadataQueryFrom("$format=xml"),
+                "XML output must be rejected: MCP serves structuredContent only.");
+        expectInvalidParams(() -> handler.metadataQueryFrom("$top=5"),
+                "Query options must be rejected.");
+        expectInvalidParams(() -> handler.metadataQueryFrom("$format=json&$top=5"),
+                "Extra options next to $format=json must be rejected.");
+    }
+
+    @Test
     void testQueryStringRoundTrip() {
         final PrincipalExtended principal = PrincipalExtended.ANONYMOUS_PRINCIPAL;
         final Query query = handler.parseAndValidateQuery(
@@ -274,6 +361,55 @@ class FrostToolHandlerTest {
     @Test
     void testParseOrNullIntegration() {
         assertNotNull(StaJsonHelper.parseOrNull("{\"a\":1}"), "Sanity: helper used by the result mapping works.");
+    }
+
+    /**
+     * A minimal plugin that only registers the "$metadata" request type for
+     * the test model's version, exactly like the real metadata plugins do.
+     * Never executes anything.
+     */
+    private static class FakeMetadataPlugin implements de.fraunhofer.iosb.ilt.frostserver.service.PluginService {
+
+        @Override
+        public Collection<Version> getVersions() {
+            return List.of(Version.INTERNAL);
+        }
+
+        @Override
+        public boolean definesVersions() {
+            return false;
+        }
+
+        @Override
+        public Collection<String> getVersionedUrlPaths() {
+            return List.of(PluginManager.PATH_WILDCARD);
+        }
+
+        @Override
+        public Collection<String> getRequestTypes() {
+            return List.of(REQUEST_TYPE_METADATA);
+        }
+
+        @Override
+        public String getRequestTypeFor(Version version, String path, HttpMethod method, String contentType) {
+            throw new UnsupportedOperationException("Not supported in the fake metadata plugin.");
+        }
+
+        @Override
+        public ServiceResponse execute(Service mainService, ServiceRequest request, ServiceResponse response) {
+            throw new UnsupportedOperationException("Not supported in the fake metadata plugin.");
+        }
+
+        @Override
+        public InitResult init(CoreSettings settings) {
+            settings.getPluginManager().registerPlugin(this);
+            return InitResult.INIT_OK;
+        }
+
+        @Override
+        public boolean isEnabled() {
+            return true;
+        }
     }
 
     private static <T> T assertCast(Class<T> clazz, Object value) {

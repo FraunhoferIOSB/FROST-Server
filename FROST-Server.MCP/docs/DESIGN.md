@@ -649,8 +649,12 @@ in the persistence-layer security validators.
 2. Tool handler (e.g. `FrostToolGet`) validates args (`version` resolution, `path` non-empty).
 3. Build `ServiceRequest`:
    `.setContext(new ServiceContext()…)` (mirroring `HttpRequestDecoder`),
-   `.setVersion(resolvedVersion)`, `.setRequestType(READ|CREATE|UPDATE_*|DELETE)` via
-   `PluginManager.decodeRequestType(serviceForPath, version, path, method, contentType)`,
+   `.setVersion(resolvedVersion)`, `.setRequestType(...)` resolved per tool
+   semantics — for reads via `FrostToolHandler.resolveReadRequestType(version,
+   path)`, which mirrors the HTTP layer's request-type decoding: a `$metadata`
+   path maps to the version's `"$metadata"` request type (served by the STA 2.0
+   core and OData plugins; other versions answer 404), every other path maps to
+   `READ` — CUD tools hard-code their own `CREATE|UPDATE_*|DELETE` types,
    `.setUrlPath(path)`, `.setUrlQuery(assembledQuery)`,
    `.setContent(entityJson)`, `.setContentType("application/json"` or
    `"application/json-patch+json"` for changeset mode`)`,

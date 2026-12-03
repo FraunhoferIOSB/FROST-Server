@@ -17,11 +17,13 @@
  */
 package de.fraunhofer.iosb.ilt.frostserver.mcp.resource;
 
+import static de.fraunhofer.iosb.ilt.frostserver.plugin.odata.PluginOData.PATH_METADATA;
+import static de.fraunhofer.iosb.ilt.frostserver.plugin.odata.PluginOData.REQUEST_TYPE_METADATA;
+
 import de.fraunhofer.iosb.ilt.frostserver.mcp.tool.FrostToolHandler;
 import de.fraunhofer.iosb.ilt.frostserver.mcp.util.StaJsonHelper;
 import de.fraunhofer.iosb.ilt.frostserver.request.ServiceRequest;
 import de.fraunhofer.iosb.ilt.frostserver.request.Version;
-import de.fraunhofer.iosb.ilt.frostserver.service.RequestTypeUtils;
 import de.fraunhofer.iosb.ilt.frostserver.service.ServiceResponseDefault;
 import de.fraunhofer.iosb.ilt.frostserver.util.StringHelper;
 import de.fraunhofer.iosb.ilt.frostserver.util.user.PrincipalExtended;
@@ -129,7 +131,7 @@ public class ResourceHandler {
      */
     public SyncResourceTemplateSpecification staSpecification() {
         final ResourceTemplate template = ResourceTemplate.builder(URI_TEMPLATE_STA, "Live STA resource")
-                .description("Live read of a STA path with the MCP paging caps applied, e.g. frost://sta/Things(1).")
+                .description("Live read of a STA path with the MCP paging caps applied, e.g. frost://sta/Things(1), or the metadata document via frost://sta/$metadata.")
                 .mimeType(MIME_JSON)
                 .build();
         return new SyncResourceTemplateSpecification(template, this::readSta);
@@ -231,7 +233,9 @@ public class ResourceHandler {
     /**
      * Runs a STA read with the session principal's rights and the MCP caps
      * applied, exactly like frost_get. Non-2xx outcomes and over-size results
-     * become JSON error documents instead of a raw STA payload.
+     * become JSON error documents instead of a raw STA payload. A $metadata
+     * path is routed to the version's "$metadata" request type and always
+     * fetched as JSON.
      *
      * @param exchange The MCP server exchange carrying the principal.
      * @param staPath The STA path, relative to the version root. Empty string
@@ -247,15 +251,27 @@ public class ResourceHandler {
             return errorJson(readGate, readGate == 401 ? ANONYMOUS_ACCESS_NOT_ALLOWED : READ_PERMISSION_DENIED);
         }
         final Version version = handler.resolveVersion(null);
+        final String requestType = handler.resolveReadRequestType(version, staPath);
+        if (requestType == null) {
+            return errorJson(404, "Version '" + version.urlPart + "' does not serve the $metadata document.");
+        }
         final var queryDefaults = handler.getCoreSettings().getQueryDefaults().copy();
         final var context = handler.buildContext(queryDefaults, version);
-        final var query = handler.parseAndValidateQuery(context, version, principal, staPath, decodedQuery);
-        final String urlQuery = query == null ? null : handler.queryStringFrom(query);
+        final String urlQuery;
+        final String urlPath;
+        if (REQUEST_TYPE_METADATA.equals(requestType)) {
+            urlPath = PATH_METADATA;
+            urlQuery = handler.metadataQueryFrom(decodedQuery);
+        } else {
+            final var query = handler.parseAndValidateQuery(context, version, principal, staPath, decodedQuery);
+            urlPath = staPath == null ? "" : staPath;
+            urlQuery = query == null ? null : handler.queryStringFrom(query);
+        }
         final ServiceRequest serviceRequest = new ServiceRequest()
                 .setContext(context)
                 .setVersion(version)
-                .setRequestType(RequestTypeUtils.READ)
-                .setUrlPath(staPath == null ? "" : staPath)
+                .setRequestType(requestType)
+                .setUrlPath(urlPath)
                 .setUrlQuery(urlQuery)
                 .setParameterMap(handler.parameterMapFrom(urlQuery))
                 .setUserPrincipal(principal);
