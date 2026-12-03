@@ -82,7 +82,8 @@ public class McpSmokeTest extends AbstractTestClass {
     public McpSmokeTest() {
         super(ServerVersion.V_1_1, Map.of(
                 TestCore.KEY_MCP_ENABLED, "true",
-                "auth.allowAnonymousRead", "true"));
+                "auth.allowAnonymousRead", "true",
+                "plugins.odata.enable", "true"));
     }
 
     @Override
@@ -239,6 +240,49 @@ public class McpSmokeTest extends AbstractTestClass {
                 McpSchema.ReadResourceRequest.builder("frost://sta/Things?$top=1").build());
         assertNotNull(sta);
         assertFalse(sta.contents().isEmpty(), "frost://sta/Things must yield content.");
+    }
+
+    @Test
+    void testMetadataDocument() {
+        LOGGER.info("  testMetadataDocument");
+        // The v1.1 core serves no $metadata document; the result is a clean
+        // isError with the STA status code.
+        CallToolResult notServed = callTool("frost_get", Map.of(
+                "path", "$metadata",
+                "version", "v1.1"));
+        assertTrue(isError(notServed), "Reading $metadata on v1.1 is an isError result: " + textOf(notServed));
+        assertEquals(404, ((Number) structuredMap(notServed).get("statusCode")).intValue(),
+                "v1.1 must answer with the 404.");
+
+        // The frost://sta/$metadata resource read answers the same 404 JSON.
+        ReadResourceResult resNotServed = mcpClient.readResource(
+                McpSchema.ReadResourceRequest.builder("frost://sta/$metadata").build());
+        final String resText = textOf(resNotServed);
+        assertTrue(resText.contains("404") && resText.contains("does not serve"),
+                "The resource read must surface the 404 error JSON instead of a parser error: " + resText);
+
+        // The OData version does serve the document, and MCP always fetches it
+        // as JSON — the OData plugin would default to XML.
+        CallToolResult metadata = callTool("frost_get", Map.of(
+                "path", "/$metadata",
+                "version", "ODATA_4.01"));
+        assertFalse(isError(metadata), "Reading $metadata on the OData version must succeed: " + textOf(metadata));
+        final String doc = textOf(metadata);
+        assertTrue(doc.contains("EntityContainer") || doc.contains("Things"),
+                "The metadata document must be CSDL JSON describing the model: "
+                        + doc.substring(0, Math.min(200, doc.length())));
+
+        // Query options on the metadata document are a protocol error.
+        CallToolRequest tool = CallToolRequest.builder("frost_get")
+                .arguments(Map.of(
+                        "path", "$metadata",
+                        "version", "ODATA_4.01",
+                        "query", "$top=5"))
+                .build();
+        Assertions.assertThrows(
+                McpError.class,
+                () -> mcpClient.callTool(tool),
+                "Query options on $metadata must raise an MCP error.");
     }
 
     @Test

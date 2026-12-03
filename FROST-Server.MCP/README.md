@@ -15,7 +15,7 @@ Design document: [docs/DESIGN.md](docs/DESIGN.md).
 
 | Tool | Purpose |
 |---|---|
-| `frost_get` | Read any STA resource by path (entity, entity set, index). |
+| `frost_get` | Read any STA resource by path (entity, entity set, index, property, `$value`, `$metadata` document). |
 | `frost_query` | Query an entity set with the full STA query language (`$filter`, `$select`, `$expand`, `$orderby`, `$top`, `$skip`, `$count`) — passes the parts as arguments, no query-string building. |
 | `frost_create` | Create entities (deep inserts supported). |
 | `frost_update` | Patch entities; `mode=changeset` wraps a multi-property change in one changeset. |

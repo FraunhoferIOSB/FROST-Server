@@ -28,13 +28,14 @@ import static de.fraunhofer.iosb.ilt.frostserver.mcp.tool.FrostToolHandler.KEY_T
 import static de.fraunhofer.iosb.ilt.frostserver.mcp.tool.FrostToolHandler.KEY_VERSION;
 import static de.fraunhofer.iosb.ilt.frostserver.mcp.tool.FrostToolHandler.TYPE_OBJECT;
 import static de.fraunhofer.iosb.ilt.frostserver.mcp.tool.FrostToolHandler.TYPE_STRING;
+import static de.fraunhofer.iosb.ilt.frostserver.plugin.odata.PluginOData.PATH_METADATA;
+import static de.fraunhofer.iosb.ilt.frostserver.plugin.odata.PluginOData.REQUEST_TYPE_METADATA;
 
 import de.fraunhofer.iosb.ilt.frostserver.query.Query;
 import de.fraunhofer.iosb.ilt.frostserver.query.QueryDefaults;
 import de.fraunhofer.iosb.ilt.frostserver.request.ServiceContext;
 import de.fraunhofer.iosb.ilt.frostserver.request.ServiceRequest;
 import de.fraunhofer.iosb.ilt.frostserver.request.Version;
-import de.fraunhofer.iosb.ilt.frostserver.service.RequestTypeUtils;
 import de.fraunhofer.iosb.ilt.frostserver.service.ServiceResponseDefault;
 import de.fraunhofer.iosb.ilt.frostserver.util.user.PrincipalExtended;
 import io.modelcontextprotocol.server.McpServerFeatures;
@@ -51,7 +52,9 @@ import java.util.Optional;
  * The frost_get tool: reads any STA path with optional raw query options. The
  * path/query are validated with the STA parsers (parse failures surface as MCP
  * protocol errors), the MCP paging/count caps are applied, and the request is
- * executed against the FROST core Service.
+ * executed against the FROST core Service. A $metadata path is routed to the
+ * version's "$metadata" request type instead of the path parser, and its
+ * document is always fetched as JSON.
  */
 public class ToolGet implements FrostTool {
 
@@ -65,7 +68,7 @@ public class ToolGet implements FrostTool {
         return NAME;
     }
 
-    private static final String PATH_DESCRIPTION = "STA path, relative to the version root. Examples: 'Things', 'Things(1)', 'Things(1)/Datastreams', 'Things(1)/name', 'Things(1)/name/$value', 'Datastreams(7)/Observations'. A single '/' fetches the service index document.";
+    private static final String PATH_DESCRIPTION = "STA path, relative to the version root. Examples: 'Things', 'Things(1)', 'Things(1)/Datastreams', 'Things(1)/name', 'Things(1)/name/$value', 'Datastreams(7)/Observations'. A single '/' fetches the service index document; '$metadata' (with or without leading slash) fetches the version's metadata document, always as JSON.";
 
     private final FrostToolHandler handler;
 
@@ -115,7 +118,7 @@ public class ToolGet implements FrostTool {
     }
 
     private String description() {
-        return "Read any SensorThings API path (entity, entity set, property, $value, index document). "
+        return "Read any SensorThings API path (entity, entity set, property, $value, index document, $metadata document). "
                 + handler.entitySetCheatSheet() + " "
                 + "Navigation syntax: 'Things(1)/Datastreams'. "
                 + "Optionally pass raw STA query options ($filter, $select, $expand, $orderby, $top, $skip, $count); "
@@ -136,15 +139,28 @@ public class ToolGet implements FrostTool {
         if (readGate != 0) {
             return handler.readDeniedResult(NAME, path, principal, version.urlPart, readGate);
         }
+        final String requestType = handler.resolveReadRequestType(version, path);
+        if (requestType == null) {
+            return handler.toCallToolResult(NAME, path, principal, version.urlPart,
+                    new ServiceResponseDefault(404, "Version '" + version.urlPart + "' does not serve the $metadata document."));
+        }
         final QueryDefaults queryDefaults = handler.getCoreSettings().getQueryDefaults().copy();
         final ServiceContext context = handler.buildContext(queryDefaults, version);
-        final Query query = handler.parseAndValidateQuery(context, version, principal, path, rawQuery);
-        final String urlQuery = query == null ? null : handler.queryStringFrom(query);
+        final String urlPath;
+        final String urlQuery;
+        if (REQUEST_TYPE_METADATA.equals(requestType)) {
+            urlPath = PATH_METADATA;
+            urlQuery = handler.metadataQueryFrom(rawQuery);
+        } else {
+            final Query query = handler.parseAndValidateQuery(context, version, principal, path, rawQuery);
+            urlPath = path == null ? "" : path;
+            urlQuery = query == null ? null : handler.queryStringFrom(query);
+        }
         final ServiceRequest serviceRequest = new ServiceRequest()
                 .setContext(context)
                 .setVersion(version)
-                .setRequestType(RequestTypeUtils.READ)
-                .setUrlPath(path == null ? "" : path)
+                .setRequestType(requestType)
+                .setUrlPath(urlPath)
                 .setUrlQuery(urlQuery)
                 .setParameterMap(handler.parameterMapFrom(urlQuery))
                 .setUserPrincipal(principal);

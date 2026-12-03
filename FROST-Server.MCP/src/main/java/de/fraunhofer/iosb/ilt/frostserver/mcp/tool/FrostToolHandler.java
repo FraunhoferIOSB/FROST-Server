@@ -17,7 +17,10 @@
  */
 package de.fraunhofer.iosb.ilt.frostserver.mcp.tool;
 
+import static de.fraunhofer.iosb.ilt.frostserver.plugin.odata.PluginOData.PATH_METADATA;
+import static de.fraunhofer.iosb.ilt.frostserver.plugin.odata.PluginOData.REQUEST_TYPE_METADATA;
 import static de.fraunhofer.iosb.ilt.frostserver.property.SpecialNames.AT_IOT_COUNT;
+import static de.fraunhofer.iosb.ilt.frostserver.util.Constants.REQUEST_PARAM_FORMAT;
 
 import de.fraunhofer.iosb.ilt.frostserver.json.serialize.JsonWriter;
 import de.fraunhofer.iosb.ilt.frostserver.mcp.session.PrincipalExtractor;
@@ -33,6 +36,7 @@ import de.fraunhofer.iosb.ilt.frostserver.request.ServiceContext;
 import de.fraunhofer.iosb.ilt.frostserver.request.ServiceRequest;
 import de.fraunhofer.iosb.ilt.frostserver.request.Version;
 import de.fraunhofer.iosb.ilt.frostserver.service.PluginManager;
+import de.fraunhofer.iosb.ilt.frostserver.service.RequestTypeUtils;
 import de.fraunhofer.iosb.ilt.frostserver.service.Service;
 import de.fraunhofer.iosb.ilt.frostserver.service.ServiceResponseDefault;
 import de.fraunhofer.iosb.ilt.frostserver.settings.CoreSettings;
@@ -111,6 +115,8 @@ public class FrostToolHandler {
     private static final String OUTCOME_AUTH_ERROR = "authError";
     private static final String OUTCOME_SERVER_ERROR = "serverError";
     private static final String OUTCOME_TOO_LARGE = "tooLarge";
+
+    private static final String QUERY_METADATA_JSON = REQUEST_PARAM_FORMAT + "=json";
 
     private static final Histogram TOOL_DURATION = Histogram.builder()
             .name("frost_mcp_tool_duration_seconds")
@@ -303,11 +309,69 @@ public class FrostToolHandler {
     }
 
     /**
+     * Checks if the given STA path targets the $metadata document. The path
+     * may carry its leading slash or not; both spellings are accepted, and
+     * inner paths (Things(1)/$metadata) are rejected — the document lives at
+     * the version root only.
+     *
+     * @param staPath The STA path. May be null or empty.
+     * @return true when the path targets the $metadata document.
+     */
+    public static boolean isMetadataPath(String staPath) {
+        if (StringHelper.isNullOrEmpty(staPath)) {
+            return false;
+        }
+        final String normalised = staPath.startsWith("/") ? staPath : "/" + staPath;
+        return PATH_METADATA.equals(normalised);
+    }
+
+    /**
+     * Resolves the request type for a read call, mirroring the HTTP layer's
+     * request-type decoding: a $metadata path maps to the "$metadata" request
+     * type when the version serves it — registered by the STA 2.0 core
+     * service and the OData versions — and every other read (index document,
+     * entities, properties, $value) maps to the standard READ type.
+     *
+     * @param version The resolved version.
+     * @param staPath The STA path. May be null or empty.
+     * @return the request type name, or null when the path targets $metadata
+     * but the version does not serve it.
+     */
+    public String resolveReadRequestType(Version version, String staPath) {
+        if (!isMetadataPath(staPath)) {
+            return RequestTypeUtils.READ;
+        }
+        return coreSettings.getPluginManager().getServiceForRequestType(version, REQUEST_TYPE_METADATA) == null
+                ? null
+                : REQUEST_TYPE_METADATA;
+    }
+
+    /**
+     * The query to use for a $metadata read: the document is always fetched
+     * as JSON, matching the MCP structuredContent contract — the OData
+     * versions would otherwise default to XML. An agent-supplied query is
+     * only accepted when it requests exactly that.
+     *
+     * @param decodedQuery The query string, without leading '?' and decoded.
+     * May be null or empty.
+     * @return the query string for the $metadata read, never null.
+     * @throws McpError (-32602) when the query carries other options.
+     */
+    public String metadataQueryFrom(String decodedQuery) {
+        if (!StringHelper.isNullOrEmpty(decodedQuery) && !QUERY_METADATA_JSON.equalsIgnoreCase(decodedQuery.strip())) {
+            throw invalidParams("The $metadata document takes no query options, except $format=json.");
+        }
+        return QUERY_METADATA_JSON;
+    }
+
+    /**
      * Validates path and query with the STA parsers, applies the MCP paging and
      * count caps to entity-set reads. Parse failures surface as MCP protocol
      * errors (-32602). A null, empty or "/" path (index document) is not parsed
      * at all — the Service answers it before parsing — and returns null so
-     * callers pass no query.
+     * callers pass no query. A $metadata path is not parsed either: the
+     * document is served by the plugin that registered the corresponding
+     * request type, and the Service never path-parses it.
      *
      * @param context The service context.
      * @param version The resolved version.
@@ -322,6 +386,9 @@ public class FrostToolHandler {
      */
     public Query parseAndValidateQuery(ServiceContext context, Version version, PrincipalExtended principal, String staPath, String decodedQuery) {
         if (StringHelper.isNullOrEmpty(staPath) || staPath.equals("/")) {
+            return null;
+        }
+        if (isMetadataPath(staPath)) {
             return null;
         }
         final ResourcePath path;
