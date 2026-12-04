@@ -27,7 +27,12 @@ import de.fraunhofer.iosb.ilt.frostclient.SensorThingsService;
 import de.fraunhofer.iosb.ilt.frostclient.exception.ServiceFailureException;
 import de.fraunhofer.iosb.ilt.frostclient.model.Entity;
 import de.fraunhofer.iosb.ilt.frostclient.model.PkValue;
+import de.fraunhofer.iosb.ilt.frostclient.model.property.type.TypeComplex;
 import de.fraunhofer.iosb.ilt.frostclient.models.SensorThingsV20Core;
+import de.fraunhofer.iosb.ilt.frostclient.models.ext.JsonArrayDocument;
+import de.fraunhofer.iosb.ilt.frostclient.models.ext.JsonArrayValue;
+import de.fraunhofer.iosb.ilt.frostclient.models.ext.JsonArrayValue.JaArProperty;
+import de.fraunhofer.iosb.ilt.frostclient.models.ext.MapValue;
 import de.fraunhofer.iosb.ilt.frostclient.models.ext.TimeInstant;
 import de.fraunhofer.iosb.ilt.frostclient.models.ext.TimeInterval;
 import de.fraunhofer.iosb.ilt.frostclient.models.ext.TimeValue;
@@ -43,6 +48,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -115,7 +121,7 @@ public class JsonArrayTests20 extends AbstractTestClass {
     @AfterAll
     static void stats() {
         cleanup();
-        HTTPMethods.expectStats("JsonArrayTests20", 5, 24, 0, 14, 0);
+        HTTPMethods.expectStats("JsonArrayTests20", 5, 28, 0, 15, 0);
     }
 
     public static void cleanup() {
@@ -389,5 +395,86 @@ public class JsonArrayTests20 extends AbstractTestClass {
             assertTrue(row.get(0).isNumber(), result.response);
             assertTrue(row.get(1).isNumber() || row.get(1).isNull(), result.response);
         }
+    }
+
+    @Test
+    public void test11CreateWithClientDocument() throws ServiceFailureException {
+        JsonArrayDocument doc = new JsonArrayDocument();
+
+        JsonArrayValue block1 = new JsonArrayValue(DATASTREAMS.get(0), EnumSet.of(JaArProperty.PhenomenonTime, JaArProperty.Result));
+        Entity obs1 = sMdl.buildObservation()
+                .setPhenomenonTime(TimeValue.create(ZonedDateTime.parse(T2023A)))
+                .setResult(11)
+                .build();
+        block1.addObservation(obs1);
+        Entity obs2 = sMdl.buildObservation()
+                .setPhenomenonTime(TimeValue.create(ZonedDateTime.parse(T2023A), ZonedDateTime.parse(T2023B)))
+                .setResult(12)
+                .build();
+        block1.addObservation(obs2);
+        doc.addJsonValue(block1);
+
+        JsonArrayValue block2 = new JsonArrayValue(DATASTREAMS.get(0), EnumSet.of(
+                JaArProperty.PhenomenonTimeStart, JaArProperty.PhenomenonTimeEnd,
+                JaArProperty.Result, JaArProperty.Properties,
+                JaArProperty.ProximateFeatureOfInterest));
+        MapValue props = new MapValue(TypeComplex.STA_MAP);
+        MapValue sub = new MapValue(TypeComplex.STA_MAP);
+        sub.put("sub", "hello");
+        props.put("test", sub);
+        Entity obs3 = sMdl.buildObservation()
+                .setPhenomenonTimeStart(TimeInstant.create(ZonedDateTime.parse(T2023A)).getDateTime())
+                .setPhenomenonTimeEnd(TimeInstant.create(ZonedDateTime.parse(T2023B)).getDateTime())
+                .setResult(13)
+                .setProperties(props)
+                .setProximateFoi(FEATURES.get(0))
+                .build();
+        block2.addObservation(obs3);
+        doc.addJsonValue(block2);
+
+        JsonArrayValue block3 = new JsonArrayValue(DATASTREAMS.get(0), List.of("result", "properties/test/sub"));
+        block3.addRow(14, "rawCustom");
+        doc.addJsonValue(block3);
+
+        List<String> result = doc.create(sSrvc);
+        assertEquals(4, result.size(), result.toString());
+        for (String link : result) {
+            assertObservationLink(link);
+        }
+        for (Entity o : doc.getObservations()) {
+            assertTrue(o.getPrimaryKeyValues().get(0) != null, "Observation should have a primary key.");
+        }
+
+        Entity found1 = sSrvc.dao(sMdl.etObservation).find(obs1.getPrimaryKeyValues());
+        assertEquals(11, ((Number) found1.getProperty(EP_RESULT)).intValue(), "result of obs1");
+        assertEquals(TimeInstant.create(ZonedDateTime.parse(T2023A)).getDateTime(),
+                found1.getProperty(EP_PHENOMENONTIME).getInstant().getDateTime(), "phenomenonTime of obs1");
+
+        Entity found2 = sSrvc.dao(sMdl.etObservation).find(obs2.getPrimaryKeyValues());
+        assertEquals(12, ((Number) found2.getProperty(EP_RESULT)).intValue(), "result of obs2");
+        TimeValue pt2 = found2.getProperty(EP_PHENOMENONTIME);
+        assertEquals(TimeInterval.create(ZonedDateTime.parse(T2023A).toInstant(), ZonedDateTime.parse(T2023B).toInstant()).getStart(),
+                pt2.getInterval().getStart(), "interval start of obs2");
+        assertEquals(TimeInterval.create(ZonedDateTime.parse(T2023A).toInstant(), ZonedDateTime.parse(T2023B).toInstant()).getEnd(),
+                pt2.getInterval().getEnd(), "interval end of obs2");
+
+        long id3 = assertObservationLink(result.get(2));
+        HttpResponse obs3Get = HTTPMethods.doGet(serviceUrl() + "/Observations(" + id3 + ")?$expand=ProximateFeatureOfInterest");
+        assertEquals(200, obs3Get.code, obs3Get.toString());
+        JsonNode obs3Json = parseJson(obs3Get.response);
+        assertEquals(13, obs3Json.path("result").asInt(), obs3Get.response);
+        assertEquals(T2023A, obs3Json.path("phenomenonTime").path("start").asString(), obs3Get.response);
+        assertEquals(T2023B, obs3Json.path("phenomenonTime").path("end").asString(), obs3Get.response);
+        assertEquals("hello", obs3Json.path("properties").path("test").path("sub").asString(), obs3Get.response);
+        assertTrue(obs3Json.path("ProximateFeatureOfInterest").path("@id").asString().endsWith(FEATURES.get(0).getSelfLink(false)), obs3Get.response);
+
+        long id4 = assertObservationLink(result.get(3));
+        HttpResponse obs4Get = HTTPMethods.doGet(serviceUrl() + "/Observations(" + id4 + ")?$select=result,properties");
+        assertEquals(200, obs4Get.code, obs4Get.toString());
+        JsonNode obs4Json = parseJson(obs4Get.response);
+        assertEquals(14, obs4Json.path("result").asInt(), obs4Get.response);
+        assertEquals("rawCustom", obs4Json.path("properties").path("test").path("sub").asString(), obs4Get.response);
+
+        obsCreated += 4;
     }
 }
