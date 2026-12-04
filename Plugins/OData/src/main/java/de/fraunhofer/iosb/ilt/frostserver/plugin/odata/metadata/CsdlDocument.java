@@ -190,6 +190,23 @@ public class CsdlDocument {
         return nameSpaces.computeIfAbsent(namespace, n -> new CsdlSchema());
     }
 
+    /**
+     * Find the (FrostService) EntityContainer of this document, if it has
+     * one.
+     *
+     * @return the EntityContainer, or null if the document has no
+     * EntityContainer.
+     */
+    public CsdlItemEntityContainer findEntityContainer() {
+        for (CsdlSchema schema : nameSpaces.values()) {
+            CsdlSchemaItem item = schema.schemaItems.get("FrostService");
+            if (item instanceof CsdlItemEntityContainer container) {
+                return container;
+            }
+        }
+        return null;
+    }
+
     public void registerAnnotation(String baseUrl, CsdlAnnotation annotation) {
         referencedDocs.computeIfAbsent(baseUrl, ReferencedDoc::new).addAnnotation(annotation);
     }

@@ -38,7 +38,7 @@ public class CsdlItemEntityContainer implements CsdlSchemaItem {
 
     @JsonAnyGetter
     @JsonAnySetter
-    public Map<String, ContainerItem> properties = new LinkedHashMap<>();
+    public Map<String, Object> properties = new LinkedHashMap<>();
 
     public CsdlItemEntityContainer generateFrom(ModelRegistry mr) {
         for (EntityType et : mr.getEntityTypes(PrincipalExtended.getLocalPrincipal().isAdmin())) {
@@ -50,16 +50,20 @@ public class CsdlItemEntityContainer implements CsdlSchemaItem {
     @Override
     public void writeXml(String name, Writer writer) throws IOException {
         writer.write("<EntityContainer Name=\"" + name + "\">");
-        for (Map.Entry<String, ContainerItem> entry : properties.entrySet()) {
+        for (Map.Entry<String, Object> entry : properties.entrySet()) {
             String propName = entry.getKey();
-            ContainerItem property = entry.getValue();
-            property.writeXml(propName, writer);
+            Object property = entry.getValue();
+            if (property instanceof CsdlSchemaItem schemaItem) {
+                schemaItem.writeXml(propName, writer);
+            } else {
+                throw new IllegalArgumentException("Container items must be CsdlSchemaItems; found: " + property.getClass().getName());
+            }
         }
 
         writer.write("</EntityContainer>");
     }
 
-    public static class ContainerItem {
+    public static class ContainerItem implements CsdlSchemaItem {
 
         @JsonProperty("$Collection")
         @JsonInclude(JsonInclude.Include.NON_DEFAULT)

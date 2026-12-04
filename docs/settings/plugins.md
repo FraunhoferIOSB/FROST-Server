@@ -219,6 +219,57 @@ OGC SensorThings API 2.0 Extensions standard.
 * **plugins.formatJsonArray.enable:**  
   Toggle indicating the Format jsonArray should be enabled. Default: `true`.
 
+The plugin also implements the `CreateObservations` action of that standard, for
+SensorThings API 2.0 endpoints. The action is addressed at the service root, for example
+`/v2.0/CreateObservations`, and accepts POST requests with a JSON object containing a
+`value` member holding an array that follows the same structure as the JsonArray reading
+format: a structure object, followed by data rows. The structure object must contain the
+`Datastream` member, holding the self-link of the Datastream the Observations will be
+created in. Attribute columns of the Datastream may use path expressions such as
+`phenomenonTime/start`, and navigation members may be referenced by name, with their
+cells containing a `@id` self-link of the target entity, for example a
+`proximateFeatureOfInterest/@id` column linking the created Observations to an existing
+Feature. Cells holding `null` are skipped, so no attribute is sent for that Observation.
+
+```
+POST /v2.0/CreateObservations
+{
+    "value": [
+        {
+            "Datastream": "https://example.org/v2.0/Datastreams(1)",
+            "phenomenonTime": "2026-01-01T00:00:00Z",
+            "proximateFeatureOfInterest/@id": "https://example.org/v2.0/Features(7)",
+            "result": 1.5
+        },
+        ...
+    ]
+}
+```
+
+The response holds, in the `value` member, the URIs of the created Observations, in the
+order of the submitted rows, or the word `error` for rows that could not be created. If
+at least one Observation was created the response status is 201 Created, otherwise 200
+OK. If the action itself can not be processed, for example because the submitted value
+member does not follow the JsonArray format, the response is an error response, usually
+with status 400.
+
+```
+{
+    "@context": "https://example.org/v2.0/$metadata#Collection(Edm.String)",
+    "value": [
+        "https://example.org/v2.0/Observations(3649)",
+        "error",
+        "https://example.org/v2.0/Observations(3650)"
+    ]
+}
+```
+
+The action, and its action import at the service root, are announced in the CSDL
+metadata document, as an OData action with a single `value` parameter of type
+`Edm.Untyped` and a return type that is a collection of `Edm.String`. Clients that
+parse the CSDL JSON metadata document must tolerate these action entries;
+FROST-Client-Dynamic does so from version 2.42 onwards.
+
 
 ### CSV Result Format
 

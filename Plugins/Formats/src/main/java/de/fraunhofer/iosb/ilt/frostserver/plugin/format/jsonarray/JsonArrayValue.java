@@ -19,62 +19,37 @@ package de.fraunhofer.iosb.ilt.frostserver.plugin.format.jsonarray;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import de.fraunhofer.iosb.ilt.frostserver.model.EntityType;
 import de.fraunhofer.iosb.ilt.frostserver.model.core.Entity;
-import de.fraunhofer.iosb.ilt.frostserver.path.UrlHelper;
-import de.fraunhofer.iosb.ilt.frostserver.property.NavigationPropertyMain;
-import de.fraunhofer.iosb.ilt.frostserver.property.NavigationPropertyMain.NavigationPropertyEntity;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import tools.jackson.core.type.TypeReference;
 
 /**
- * Class for the DataArray value object.
+ * A single element of the value member of a CreateObservations request: the
+ * Datastream to create the Observations for, the structure of the data rows,
+ * and the data rows themselves.
  */
-@JsonIgnoreProperties("dataArray@iot.count")
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class JsonArrayValue {
 
     /**
-     * The typereference for a list of DataArrayValues, used for type-safe json
+     * The typereference for a list of JsonArrayValues, used for type-safe json
      * deserialization.
      */
-    public static final TypeReference<List<JsonArrayValue>> LIST_OF_DATAARRAYVALUE = new TypeReference<List<JsonArrayValue>>() {
+    public static final TypeReference<List<JsonArrayValue>> LIST_OF_JSONARRAYVALUE = new TypeReference<List<JsonArrayValue>>() {
         // Empty by design.
     };
+
     @JsonProperty(value = "Datastream")
     private Entity datastream;
-    @JsonProperty(value = "MultiDatastream")
-    private Entity multiDatastream;
-    private List<String> components;
-    private List<List<Object>> dataArray = new ArrayList<>();
+    @JsonProperty(value = "structure")
+    private List<String> structure;
+    @JsonProperty(value = "value")
+    private List<List<Object>> value = new ArrayList<>();
 
     public JsonArrayValue() {
-        components = new ArrayList<>();
-    }
-
-    public JsonArrayValue(Entity parentEntitiy, List<String> components, EntityType datastream) {
-        if (parentEntitiy.getType() == datastream) {
-            this.datastream = parentEntitiy;
-        } else {
-            this.multiDatastream = parentEntitiy;
-        }
-        this.components = components;
-    }
-
-    public JsonArrayValue(Entity observation, List<String> components, NavigationPropertyMain<Entity> npDatastream, NavigationPropertyMain<Entity> npMultiDatastream) {
-        this.datastream = observation.getProperty(npDatastream);
-        this.components = components;
-        final String urlPrefix = observation.getQuery().getContext().getPrefixGen().getUrlPrefix();
-        if (datastream != null) {
-            datastream.setSelfLink(UrlHelper.generateSelfLink(urlPrefix, datastream));
-        } else {
-            if (npMultiDatastream == null) {
-                throw new IllegalArgumentException("No Datastream found and MultiDatastream plugin not enabled.");
-            }
-            multiDatastream = observation.getProperty(npMultiDatastream);
-            multiDatastream.setSelfLink(UrlHelper.generateSelfLink(urlPrefix, multiDatastream));
-        }
+        structure = new ArrayList<>();
     }
 
     public Entity getDatastream() {
@@ -82,54 +57,28 @@ public class JsonArrayValue {
     }
 
     public void setDatastream(Entity datastream) {
-        if (multiDatastream != null) {
-            throw new IllegalArgumentException("Can not have both a Datastream and a MultiDatastream.");
-        }
         this.datastream = datastream;
     }
 
-    public Entity getMultiDatastream() {
-        return multiDatastream;
+    public List<String> getStructure() {
+        return structure;
     }
 
-    public void setMultiDatastream(Entity multiDatastream) {
-        if (datastream != null) {
-            throw new IllegalArgumentException("Can not have both a Datastream and a MultiDatastream.");
-        }
-        this.multiDatastream = multiDatastream;
+    public void setStructure(List<String> structure) {
+        this.structure = structure;
     }
 
-    public List<String> getComponents() {
-        return components;
+    public List<List<Object>> getValue() {
+        return value;
     }
 
-    public void setComponents(List<String> components) {
-        this.components = components;
-    }
-
-    public List<List<Object>> getDataArray() {
-        return dataArray;
-    }
-
-    public void setDataArray(List<List<Object>> dataArray) {
-        this.dataArray = dataArray;
-    }
-
-    public JsonArrayValue newItemList() {
-        dataArray.add(new ArrayList<>());
-        return this;
-    }
-
-    public JsonArrayValue addItemToTail(Object item) {
-        dataArray
-                .get(dataArray.size() - 1)
-                .add(item);
-        return this;
+    public void setValue(List<List<Object>> value) {
+        this.value = value;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(datastream, multiDatastream, components, dataArray);
+        return Objects.hash(datastream, structure, value);
     }
 
     @Override
@@ -147,24 +96,9 @@ public class JsonArrayValue {
         if (!Objects.equals(this.datastream, other.datastream)) {
             return false;
         }
-        if (!Objects.equals(this.multiDatastream, other.multiDatastream)) {
+        if (!Objects.equals(this.structure, other.structure)) {
             return false;
         }
-        if (!Objects.equals(this.components, other.components)) {
-            return false;
-        }
-        return Objects.equals(this.dataArray, other.dataArray);
-    }
-
-    public static String dataArrayIdFor(Entity observation, NavigationPropertyEntity npDatastream, NavigationPropertyEntity npMultiDatastream) {
-        Entity ds = observation.getProperty(npDatastream);
-        if (ds == null) {
-            if (npMultiDatastream == null) {
-                throw new IllegalArgumentException("No Datastream found and MultiDatastream plugin not enabled.");
-            }
-            Entity mds = observation.getProperty(npMultiDatastream);
-            return "mds-" + mds.getPrimaryKeyValues().get(0).toString();
-        }
-        return "ds-" + ds.getPrimaryKeyValues().get(0).toString();
+        return Objects.equals(this.value, other.value);
     }
 }
