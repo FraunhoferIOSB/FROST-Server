@@ -258,9 +258,9 @@ class TestSuite {
 
             HTTPMethods.resetStats();
             Assertions.assertEquals(212, countDelete, "Unexpected number of DELETE calls.");
-            Assertions.assertEquals(1163, countGet, "Unexpected number of GET calls.");
+            Assertions.assertEquals(1167, countGet, "Unexpected number of GET calls.");
             Assertions.assertEquals(34, countPatch, "Unexpected number of PATCH calls.");
-            Assertions.assertEquals(285, countPost, "Unexpected number of POST calls.");
+            Assertions.assertEquals(286, countPost, "Unexpected number of POST calls.");
             Assertions.assertEquals(48, countPut, "Unexpected number of PUT calls.");
             Assertions.assertEquals(6, countSets, "Unexpected number of call sets.");
         }
