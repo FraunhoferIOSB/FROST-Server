@@ -19,8 +19,15 @@ package de.fraunhofer.iosb.ilt.frostserver.plugin.format.jsonarray;
 
 import de.fraunhofer.iosb.ilt.frostserver.formatter.ResultFormatter;
 import de.fraunhofer.iosb.ilt.frostserver.json.serialize.JsonWriter;
+import de.fraunhofer.iosb.ilt.frostserver.model.EntityType;
+import de.fraunhofer.iosb.ilt.frostserver.model.ModelRegistry;
 import de.fraunhofer.iosb.ilt.frostserver.plugin.coremodelv2.PluginCoreServiceV2;
 import de.fraunhofer.iosb.ilt.frostserver.plugin.odata.PluginOData;
+import de.fraunhofer.iosb.ilt.frostserver.plugin.odata.metadata.CsdlContributor;
+import de.fraunhofer.iosb.ilt.frostserver.plugin.odata.metadata.CsdlDocument;
+import de.fraunhofer.iosb.ilt.frostserver.plugin.odata.metadata.CsdlItemAction;
+import de.fraunhofer.iosb.ilt.frostserver.plugin.odata.metadata.CsdlItemActionImport;
+import de.fraunhofer.iosb.ilt.frostserver.plugin.odata.metadata.CsdlItemEntityContainer;
 import de.fraunhofer.iosb.ilt.frostserver.request.ServiceRequest;
 import de.fraunhofer.iosb.ilt.frostserver.request.Version;
 import de.fraunhofer.iosb.ilt.frostserver.service.InitResult;
@@ -43,7 +50,7 @@ import tools.jackson.databind.module.SimpleModule;
 /**
  * The JSON-Array plugin.
  */
-public class PluginJsonArray implements PluginResultFormat, PluginService, PluginRootDocument, ConfigDefaults {
+public class PluginJsonArray implements PluginResultFormat, PluginService, PluginRootDocument, CsdlContributor, ConfigDefaults {
 
     @DefaultValueBoolean(true)
     public static final String TAG_ENABLE_FORMAT_ARRAY = "formatJsonArray.enable";
@@ -133,5 +140,26 @@ public class PluginJsonArray implements PluginResultFormat, PluginService, Plugi
         SimpleModule module = new SimpleModule();
         module.addSerializer(JsonArrayResult.class, new JsonArrayResultSerializer());
         JsonWriter.addModule(module);
+    }
+
+    @Override
+    public void contributeCsdl(CsdlDocument document) {
+        final EntityType etObservation = settings.getModelRegistry().getEntityTypeForName("Observation", true);
+        if (etObservation == null) {
+            // The Observation type is not active in this server.
+            return;
+        }
+        final String namespace = etObservation.getNamespace();
+        document.getSchemaFor(namespace).addSchemaItem(
+                ServiceJsonArrayFormat.NAME_CREATE_OBSERVATIONS,
+                new CsdlItemAction()
+                        .addParameter("value", "Edm.Untyped")
+                        .setReturnType("Edm.String", true));
+        final CsdlItemEntityContainer container = document.findEntityContainer();
+        if (container != null) {
+            container.properties.put(
+                    ServiceJsonArrayFormat.NAME_CREATE_OBSERVATIONS,
+                    new CsdlItemActionImport(ModelRegistry.fullName(namespace, ServiceJsonArrayFormat.NAME_CREATE_OBSERVATIONS)));
+        }
     }
 }

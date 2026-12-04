@@ -351,6 +351,24 @@ public class PluginManager implements ConfigDefaults {
         return (P) plugins.get(plugin);
     }
 
+    /**
+     * Find all registered plugins implementing the given interface or
+     * extending the given class.
+     *
+     * @param <T> The type to search for.
+     * @param type The interface or class to search for.
+     * @return A List of plugins of the given type. Possibly empty.
+     */
+    public <T> List<T> getPluginsImplementing(Class<T> type) {
+        List<T> result = new ArrayList<>();
+        for (Object plugin : plugins.values()) {
+            if (type.isInstance(plugin)) {
+                result.add((T) plugin);
+            }
+        }
+        return result;
+    }
+
     public void modifyServiceDocument(ServiceRequest request, Map<String, Object> result) {
         for (PluginRootDocument plugin : serviceDocModifiers) {
             plugin.modifyServiceDocument(request, result);

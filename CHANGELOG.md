@@ -4,6 +4,11 @@
 
 **New Features**
 * Added JsonArray format for more compact results. (`$format=jsonarray`)
+* [JsonArray] [STA 2.0] Added the CreateObservations action, allowing the creation of
+  Observations using the JsonArray format, addressed at the service root
+  (/v2.0/CreateObservations) as described in the SensorThings API 2.0 JsonArray Extension.
+  The action and its action import are announced in the CSDL metadata document; clients
+  parsing that document strictly may need an update to tolerate them.
 * Added configurable limit to allowed length of Authorization header for Basic auth.
 * Added option to enable/disable MQTT Request/Reponse functionality.
 * [ModelOM] Added time attribute to MonitoringProgram and MonitoringActivity.

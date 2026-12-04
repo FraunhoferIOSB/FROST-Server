@@ -38,7 +38,11 @@ import tools.jackson.databind.ValueDeserializer;
 import tools.jackson.databind.deser.DeserializationContextExt;
 
 /**
- * DeSerializer for DataArray JSON documents.
+ * Deserializer for CreateObservations requests. The request body is an OData
+ * 4.01 action invocation: a JSON object with a value member holding an array
+ * of data blocks, one Data block for each Datastream to create Observations
+ * for. Each Data block holds the Datastream, the structure of the data rows
+ * and the data rows themselves.
  */
 public class JsonArrayValueDeserializer extends ValueDeserializer<List<JsonArrayValue>> {
 
@@ -77,10 +81,28 @@ public class JsonArrayValueDeserializer extends ValueDeserializer<List<JsonArray
     public List<JsonArrayValue> deserialize(JsonParser parser, DeserializationContext ctxt) throws JacksonException {
         List<JsonArrayValue> result = new ArrayList<>();
         JsonToken currentToken = parser.nextToken();
-        expect(JsonToken.START_ARRAY, currentToken);
+        expect(JsonToken.START_OBJECT, currentToken);
         currentToken = parser.nextToken();
-        while (currentToken == JsonToken.START_OBJECT) {
-            result.add(deserializeJsonArrayValue(parser, ctxt));
+        while (currentToken == JsonToken.PROPERTY_NAME) {
+            String fieldName = parser.currentName();
+            switch (fieldName) {
+                case "value":
+                    currentToken = parser.nextToken();
+                    expect(JsonToken.START_ARRAY, currentToken);
+                    currentToken = parser.nextToken();
+                    while (currentToken != JsonToken.END_ARRAY) {
+                        expect(JsonToken.START_OBJECT, currentToken);
+                        result.add(deserializeJsonArrayValue(parser, ctxt));
+                        currentToken = parser.nextToken();
+                    }
+                    break;
+
+                default:
+                    LOGGER.warn("Unknown field in message: {}", fieldName);
+                    parser.nextToken();
+                    parser.skipChildren();
+                    break;
+            }
             currentToken = parser.nextToken();
         }
         return result;
@@ -99,24 +121,26 @@ public class JsonArrayValueDeserializer extends ValueDeserializer<List<JsonArray
                                     .deserialize(parser, ctxt));
                     break;
 
-                case "components":
+                case "structure":
                     currentToken = parser.nextToken();
                     expect(JsonToken.START_ARRAY, currentToken);
                     currentToken = parser.nextToken();
-                    while (currentToken == JsonToken.VALUE_STRING) {
-                        String componentName = parser.getValueAsString();
-                        result.getComponents().add(componentName);
+                    while (currentToken != JsonToken.END_ARRAY) {
+                        expect(JsonToken.VALUE_STRING, currentToken);
+                        result.getStructure().add(parser.getValueAsString());
                         currentToken = parser.nextToken();
                     }
                     break;
 
-                case "dataArray":
+                case "value":
                     parser.nextToken();
-                    result.setDataArray(parser.readValueAs(LIST_LIST_OBJECT));
+                    result.setValue(parser.readValueAs(LIST_LIST_OBJECT));
                     break;
 
                 default:
                     LOGGER.warn("Unknown field in message: {}", fieldName);
+                    parser.nextToken();
+                    parser.skipChildren();
                     break;
             }
             currentToken = parser.nextToken();

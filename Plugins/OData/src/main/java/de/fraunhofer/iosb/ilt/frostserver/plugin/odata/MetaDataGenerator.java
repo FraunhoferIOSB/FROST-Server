@@ -22,6 +22,7 @@ import static de.fraunhofer.iosb.ilt.frostserver.util.Constants.CONTENT_TYPE_APP
 import static de.fraunhofer.iosb.ilt.frostserver.util.Constants.HEADER_ACCEPT;
 import static de.fraunhofer.iosb.ilt.frostserver.util.Constants.REQUEST_PARAM_FORMAT;
 
+import de.fraunhofer.iosb.ilt.frostserver.plugin.odata.metadata.CsdlContributor;
 import de.fraunhofer.iosb.ilt.frostserver.plugin.odata.metadata.CsdlDocument;
 import de.fraunhofer.iosb.ilt.frostserver.plugin.odata.metadata.MxGraphGenerator;
 import de.fraunhofer.iosb.ilt.frostserver.request.ServiceRequest;
@@ -60,6 +61,9 @@ public class MetaDataGenerator {
     public ServiceResponse generateMetaData(ServiceRequest request, ServiceResponse response) {
         try {
             final CsdlDocument doc = new CsdlDocument().generateFrom(version, settings.getModelRegistry());
+            for (CsdlContributor contributor : settings.getPluginManager().getPluginsImplementing(CsdlContributor.class)) {
+                contributor.contributeCsdl(doc);
+            }
             String format = request.getParameter(REQUEST_PARAM_FORMAT, "");
             String accept = request.getParameter(HEADER_ACCEPT, "");
             int idxXml = accept.indexOf(CONTENT_TYPE_APPLICATION_XML);
