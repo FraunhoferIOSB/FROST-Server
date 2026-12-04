@@ -29,8 +29,8 @@ import de.fraunhofer.iosb.ilt.frostserver.property.NavigationPropertyMain.Naviga
 import de.fraunhofer.iosb.ilt.frostserver.property.NavigationPropertyMain.NavigationPropertyEntitySet;
 import de.fraunhofer.iosb.ilt.frostserver.property.Property;
 import de.fraunhofer.iosb.ilt.frostserver.request.Version;
-import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
@@ -50,16 +50,16 @@ public class CustomEntityDeserializer extends ValueDeserializer<Entity> {
     private static final Logger LOGGER = LoggerFactory.getLogger(CustomEntityDeserializer.class.getName());
     private static final String BUT_FOUND = " but found: ";
 
-    private static final Map<ModelRegistry, Map<EntityType, Map<Version, CustomEntityDeserializer>>> instancePerModelAndType = new HashMap<>();
+    private static final Map<ModelRegistry, Map<EntityType, Map<Version, CustomEntityDeserializer>>> instancePerModelAndType = new ConcurrentHashMap<>();
 
     public static CustomEntityDeserializer getInstance(final ModelRegistry modelRegistry, final EntityType entityType, final Version version) {
         return instancePerModelAndType
                 .computeIfAbsent(
                         modelRegistry,
-                        m -> new HashMap<>())
+                        m -> new ConcurrentHashMap<>())
                 .computeIfAbsent(
                         entityType,
-                        t -> new HashMap<>())
+                        t -> new ConcurrentHashMap<>())
                 .computeIfAbsent(
                         version,
                         v -> new CustomEntityDeserializer(modelRegistry, entityType, v));
