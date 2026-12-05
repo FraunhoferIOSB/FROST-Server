@@ -324,7 +324,7 @@ public class JsonBatchProcessor implements Iterator<JsonBatchResultItem> {
             result.setBodyNotFormatted(responseContent);
         }
 
-        if (RequestTypeUtils.READ.equals(requestType) && (!requestId.startsWith("-"))) {
+        if (RequestTypeUtils.READ.equals(requestType) && requestId != null && (!requestId.startsWith("-"))) {
             Object item = serviceResponse.getResult();
             if (item instanceof Entity entity) {
                 storeEntityId(entity, result, requestId);
@@ -350,9 +350,10 @@ public class JsonBatchProcessor implements Iterator<JsonBatchResultItem> {
         final EntityType entityType = entity.getType();
         result.setIdValue(pkValues);
         result.setEntityType(entityType);
-        if (!requestId.startsWith("-")) {
-            ids.put(requestId, new ContentIdPair(requestId, pkValues, entityType));
+        if (requestId == null || requestId.startsWith("-")) {
+            return;
         }
+        ids.put(requestId, new ContentIdPair(requestId, pkValues, entityType));
     }
 
     @Override
