@@ -72,4 +72,25 @@ class StaJsonHelperTest {
         assertTrue(pretty.contains("\"a\""));
     }
 
+    @Test
+    void testCoerceJsonValue() {
+        // JSON-encoded strings become structured values.
+        @SuppressWarnings("unchecked")
+        final Map<String, Object> object = assertInstanceOf(Map.class,
+                StaJsonHelper.coerceJsonValue("{\"description\": \"Patched through a JSON-encoded string.\"}"));
+        assertEquals("Patched through a JSON-encoded string.", object.get("description"));
+        assertInstanceOf(List.class, StaJsonHelper.coerceJsonValue("[{\"op\": \"replace\", \"path\": \"/description\"}]"));
+
+        // Non-JSON or scalar-JSON strings, structured values and null pass through
+        // unchanged, so downstream validation keeps its usual error messages.
+        assertEquals("Things(1)", StaJsonHelper.coerceJsonValue("Things(1)"));
+        assertEquals("42", StaJsonHelper.coerceJsonValue("42"));
+        assertEquals("  ", StaJsonHelper.coerceJsonValue("  "));
+        assertNull(StaJsonHelper.coerceJsonValue(null));
+        final Map<String, Object> map = Map.of("id", 1);
+        assertEquals(map, StaJsonHelper.coerceJsonValue(map));
+        final List<Object> list = List.of(Map.of("op", "add"));
+        assertEquals(list, StaJsonHelper.coerceJsonValue(list));
+    }
+
 }

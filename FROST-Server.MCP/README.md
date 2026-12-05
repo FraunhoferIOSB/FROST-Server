@@ -129,7 +129,7 @@ System.out.println(result.structuredContent());
 
 ## Tests
 
-In-module unit tests (52) cover settings, JSON handling, tool handling (version
+In-module unit tests (58) cover settings, JSON handling, tool handling (version
 resolution, ACLs, permissions, query validation, result formation, byte cap),
 query assembly, the resource generators, and the subscription registry — against a
 compact local fake model (`TestModelMcp`). The version-dependent selfLink name in
@@ -137,7 +137,9 @@ compact local fake model (`TestModelMcp`). The version-dependent selfLink name i
 all four API versions. Integration tests live in
 `FROST-Server.Tests` (`McpSmokeTest`, including subscribe → notify → unsubscribe
 and `frost_batch` round-trips; `McpSmokeTest20` covers the STA 2.0 model with
-selfLink-style batch references and a SWE-Common `resultType`).
+selfLink-style batch references and a SWE-Common `resultType`). Both also assert
+JSON-encoded string arguments — the form strict MCP clients pass — behave like
+structured ones.
 
 ```bash
 mvn -pl FROST-Server.MCP test

@@ -93,6 +93,32 @@ public final class StaJsonHelper {
     }
 
     /**
+     * Coerce a JSON-encoded argument value into its structured form. A String
+     * holding a JSON object or array is parsed into a Map or List; anything
+     * else, including strings holding other JSON values or invalid JSON, is
+     * returned unchanged so downstream type validation produces its usual
+     * error message. Strict MCP clients pass loosely-typed arguments (open
+     * object or object|array schemas) as JSON-encoded strings.
+     *
+     * @param value The argument value. May be null.
+     * @return the parsed Map or List, or the original value.
+     */
+    public static Object coerceJsonValue(Object value) {
+        if (!(value instanceof String json) || json.isBlank()) {
+            return value;
+        }
+        final JsonNode node = parseOrNull(json);
+        if (node == null || !(node.isObject() || node.isArray())) {
+            return value;
+        }
+        try {
+            return MAPPER.treeToValue(node, Object.class);
+        } catch (JacksonException ex) {
+            return value;
+        }
+    }
+
+    /**
      * Serialize a value to a JSON string. Never throws; returns a fallback
      * string on failure.
      *

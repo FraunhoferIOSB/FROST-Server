@@ -26,6 +26,7 @@ import static de.fraunhofer.iosb.ilt.frostserver.mcp.tool.FrostToolHandler.KEY_P
 import static de.fraunhofer.iosb.ilt.frostserver.mcp.tool.FrostToolHandler.KEY_REQUIRED;
 import static de.fraunhofer.iosb.ilt.frostserver.mcp.tool.FrostToolHandler.KEY_TYPE;
 import static de.fraunhofer.iosb.ilt.frostserver.mcp.tool.FrostToolHandler.KEY_VERSION;
+import static de.fraunhofer.iosb.ilt.frostserver.mcp.tool.FrostToolHandler.TYPE_ARRAY;
 import static de.fraunhofer.iosb.ilt.frostserver.mcp.tool.FrostToolHandler.TYPE_OBJECT;
 import static de.fraunhofer.iosb.ilt.frostserver.mcp.tool.FrostToolHandler.TYPE_STRING;
 
@@ -91,7 +92,8 @@ public class ToolUpdate implements FrostTool {
                 KEY_TYPE, TYPE_STRING,
                 KEY_DESCRIPTION, "Path to the entity (or property) to update, e.g. 'Things(1)' or 'Things(1)/name'."));
         properties.put(KEY_CHANGES, Map.of(
-                KEY_DESCRIPTION, "'patch': an STA JSON object (entity or single property value). 'changeset': a JSON Patch array of operations."));
+                KEY_TYPE, List.of(TYPE_OBJECT, TYPE_ARRAY, TYPE_STRING),
+                KEY_DESCRIPTION, "'patch': an STA JSON object (entity or single property value). 'changeset': a JSON Patch array of operations. Both also accepted as a JSON-encoded string."));
         properties.put(KEY_MODE, Map.of(
                 KEY_TYPE, TYPE_STRING,
                 KEY_ENUM, List.of(MODE_PATCH, MODE_CHANGESET),
@@ -137,7 +139,7 @@ public class ToolUpdate implements FrostTool {
         final PrincipalExtended principal = handler.principalFrom(exchange);
         handler.requireToolAllowed(NAME);
         final String path = ToolGet.requireStringArg(arguments, KEY_PATH);
-        final Object changes = arguments.get(KEY_CHANGES);
+        final Object changes = StaJsonHelper.coerceJsonValue(arguments.get(KEY_CHANGES));
         if (changes == null) {
             throw FrostToolHandler.invalidParams("Missing required argument 'changes'.");
         }

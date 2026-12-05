@@ -309,6 +309,64 @@ public class McpSmokeTest extends AbstractTestClass {
     }
 
     @Test
+    void testStringifiedArguments() {
+        LOGGER.info("  testStringifiedArguments");
+        // Strict MCP clients pass loosely-typed arguments (open object or
+        // object|array schemas) as JSON-encoded strings instead of structured
+        // values. The tools must accept those like their structured
+        // counterparts.
+        final Map<String, Object> thing = new LinkedHashMap<>();
+        thing.put("name", "MCP Stringified Thing");
+        thing.put("description", "Created by the MCP stringified-arguments test.");
+        final CallToolResult created = callTool("frost_create", Map.of(
+                "path", "Things",
+                "entity", thing));
+        assertFalse(isError(created), "Creating a Thing must succeed: " + textOf(created));
+        final long thingId = idFrom(created);
+
+        // frost_update, patch mode, changes as a JSON-encoded string.
+        final CallToolResult patched = callTool("frost_update", Map.of(
+                "path", "Things(" + thingId + ")",
+                "mode", "patch",
+                "changes", "{\"description\": \"Patched through a JSON-encoded string.\"}"));
+        assertFalse(isError(patched), "Patching with a JSON-encoded changes string must succeed: " + textOf(patched));
+
+        // frost_update, changeset mode, changes as a JSON-encoded string.
+        final CallToolResult changeset = callTool("frost_update", Map.of(
+                "path", "Things(" + thingId + ")",
+                "mode", "changeset",
+                "changes", "[{\"op\": \"replace\", \"path\": \"/description\", \"value\": \"Changeset through a JSON-encoded string.\"}]"));
+        assertFalse(isError(changeset), "JSON-Patching with a JSON-encoded changes string must succeed: " + textOf(changeset));
+
+        // Both updates must have had real effect.
+        final CallToolResult thingDescription = callTool("frost_get", Map.of("path", "Things(" + thingId + ")/description"));
+        assertTrue(textOf(thingDescription).contains("Changeset through a JSON-encoded string."),
+                "The JSON-encoded changes must have been applied: " + textOf(thingDescription));
+
+        // frost_batch, one POST item with body and headers as JSON-encoded strings.
+        final CallToolResult batched = callTool("frost_batch", Map.of(
+                "requests", List.of(Map.of(
+                        "method", "POST",
+                        "url", "Things",
+                        "headers", "{\"content-type\": \"application/json\"}",
+                        "body", "{\"name\": \"MCP Stringified Batch Thing\", \"description\": \"Created by the MCP stringified-arguments test.\"}"))));
+        assertFalse(isError(batched), "The batch with JSON-encoded body and headers must answer one envelope: " + textOf(batched));
+        final List<Map<String, Object>> rs = responsesOf(batched);
+        assertEquals(1, rs.size());
+        assertEquals(201, statusOf(rs.get(0)), "The batch item with a JSON-encoded body string must have created the Thing: " + textOf(batched));
+        final CallToolResult left = callTool("frost_query", Map.of(
+                "entitySet", "Things",
+                "filter", "name eq 'MCP Stringified Batch Thing'",
+                "select", List.of("id", "name")));
+        assertFalse(isError(left), "Querying the batch-created Thing must not error: " + textOf(left));
+        assertEquals(1, countOf(left), "The JSON-encoded batch body must have created a real Thing.");
+
+        // Cleanup, through MCP tools only.
+        deleteByName("Things", "MCP Stringified Thing");
+        deleteByName("Things", "MCP Stringified Batch Thing");
+    }
+
+    @Test
     void testResources() {
         LOGGER.info("  testResources");
         ReadResourceResult index = mcpClient.readResource(

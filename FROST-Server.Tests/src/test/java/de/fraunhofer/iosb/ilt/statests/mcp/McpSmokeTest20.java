@@ -219,6 +219,73 @@ public class McpSmokeTest20 extends AbstractTestClass {
         deleteByName("ObservedProperties", "MCP20 Batch ObservedProperty");
     }
 
+    @Test
+    void testStringifiedArguments() {
+        LOGGER.info("  testStringifiedArguments");
+        // Strict MCP clients pass loosely-typed arguments (open object or
+        // object|array schemas) as JSON-encoded strings instead of structured
+        // values. The tools must accept those like their structured
+        // counterparts.
+        final Map<String, Object> thing = new LinkedHashMap<>();
+        thing.put("name", "MCP20 Stringified Thing");
+        thing.put("description", "Created by the MCP stringified-arguments test.");
+        final CallToolResult created = callTool("frost_create", Map.of(
+                "path", "Things",
+                "version", "v2.0",
+                "entity", thing));
+        assertFalse(isError(created), "Creating a Thing must succeed: " + textOf(created));
+        Object idValue = structuredMap(created).get("@iot.id");
+        if (!(idValue instanceof Number)) {
+            // v2 renderings carry the entity id as the "@id" URI.
+            final Object selfLink = structuredMap(created).get("@id");
+            assertNotNull(selfLink, "The created Thing must carry its id or selfLink: " + textOf(created));
+            final String link = String.valueOf(selfLink);
+            assertTrue(link.contains("(") && link.endsWith(")"), "Unexpected selfLink for the created Thing: " + link);
+            idValue = link.substring(link.lastIndexOf('(') + 1, link.length() - 1);
+        }
+        final long thingId = Long.parseLong(String.valueOf(idValue));
+
+        // frost_update, patch mode, changes as a JSON-encoded string.
+        final CallToolResult patched = callTool("frost_update", Map.of(
+                "path", "Things(" + thingId + ")",
+                "version", "v2.0",
+                "mode", "patch",
+                "changes", "{\"description\": \"Patched through a JSON-encoded string.\"}"));
+        assertFalse(isError(patched), "Patching with a JSON-encoded changes string must succeed: " + textOf(patched));
+
+        // frost_update, changeset mode, changes as a JSON-encoded string.
+        final CallToolResult changeset = callTool("frost_update", Map.of(
+                "path", "Things(" + thingId + ")",
+                "version", "v2.0",
+                "mode", "changeset",
+                "changes", "[{\"op\": \"replace\", \"path\": \"/description\", \"value\": \"Changeset through a JSON-encoded string.\"}]"));
+        assertFalse(isError(changeset), "JSON-Patching with a JSON-encoded changes string must succeed: " + textOf(changeset));
+
+        // Both updates must have had real effect.
+        final CallToolResult thingDescription = callTool("frost_get", Map.of(
+                "path", "Things(" + thingId + ")/description",
+                "version", "v2.0"));
+        assertTrue(textOf(thingDescription).contains("Changeset through a JSON-encoded string."),
+                "The JSON-encoded changes must have been applied: " + textOf(thingDescription));
+
+        // frost_batch, one POST item with body and headers as JSON-encoded strings.
+        final CallToolResult batched = callTool("frost_batch", Map.of(
+                "version", "v2.0",
+                "requests", List.of(Map.of(
+                        "method", "POST",
+                        "url", "Things",
+                        "headers", "{\"content-type\": \"application/json\"}",
+                        "body", "{\"name\": \"MCP20 Stringified Batch Thing\", \"description\": \"Created by the MCP stringified-arguments test.\"}"))));
+        assertFalse(isError(batched), "The batch with JSON-encoded body and headers must answer one envelope: " + textOf(batched));
+        final List<Map<String, Object>> rs = responsesOf(batched);
+        assertEquals(1, rs.size());
+        assertEquals(201, statusOf(rs.get(0)), "The batch item with a JSON-encoded body string must have created the Thing: " + textOf(batched));
+
+        // Cleanup, through MCP tools only.
+        deleteByName("Things", "MCP20 Stringified Thing");
+        deleteByName("Things", "MCP20 Stringified Batch Thing");
+    }
+
     private CallToolResult callTool(String name, Map<String, Object> arguments) {
         return mcpClient.callTool(CallToolRequest.builder(name).arguments(arguments).build());
     }

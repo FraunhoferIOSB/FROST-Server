@@ -307,7 +307,7 @@ path as `frost_get`. Follow-up pages: read `@iot.nextLink` from the result and i
     "required": ["path", "changes"],
     "properties": {
       "path":    { "type": "string", "description": "Path to the entity (or property) to update, e.g. 'Things(1)' or 'Things(1)/name'." },
-      "changes": { "description": "'patch': an STA JSON object (entity or single property value). 'changeset': a JSON Patch array of operations." },
+      "changes": { "type": ["object", "array", "string"], "description": "'patch': an STA JSON object (entity or single property value). 'changeset': a JSON Patch array of operations. Both also accepted as a JSON-encoded string, as passed by strict MCP clients." },
       "mode":    { "type": "string", "enum": ["patch", "changeset"], "default": "patch", "description": "patch: PATCH semantics, only listed properties change (UPDATE_CHANGES). changeset: RFC 6902 JSON Patch (UPDATE_CHANGESET)." },
       "version": { "type": "string" }
     },
@@ -375,9 +375,9 @@ from `tools/list`, and an explicit call answers JSON-RPC `-32601`.
             "id":             { "type": "string", "description": "Reference name for $id references." },
             "method":         { "type": "string", "enum": ["GET", "POST", "PATCH", "PUT", "DELETE"], "description": "Case-insensitive." },
             "url":            { "type": "string", "description": "STA path relative to the version root; '$id' prefix references an earlier item." },
-            "body":          { "type": ["object", "array"], "description": "POST/PATCH/PUT body (object) or JSON-Patch array." },
+            "body":          { "type": ["object", "array", "string"], "description": "POST/PATCH/PUT body (object) or JSON-Patch array; also accepted as a JSON-encoded string, as passed by strict MCP clients." },
             "atomicityGroup": { "type": "string", "description": "Items sharing a group roll back together; $id references work only inside a group." },
-            "headers":       { "type": "object", "description": "e.g. {\"content-type\": \"application/json-patch+json\"} for a JSON-Patch change set." },
+            "headers":       { "type": ["object", "string"], "description": "e.g. {\"content-type\": \"application/json-patch+json\"} for a JSON-Patch change set; also accepted as a JSON-encoded string." },
             "if":            { "type": "string", "description": "Run only if the referenced $ids are (not) present; skipped items answer 200." }
           },
           "additionalProperties": false
@@ -404,7 +404,10 @@ the first failure; the remaining group items answer 400 with
 references take the form the API version expects — `{"@iot.id": "$1"}` for
 STA 1.x, `{"@id": "$1"}` for STA 2.0 (v2 body navigation references must be
 objects; a plain string is rejected) — and expand to the referenced entity's
-selfLink.
+selfLink. Item `id`s are optional: an item without an `id` runs normally but
+is not referenceable. Strict MCP clients pass loosely-typed arguments —
+`changes`, an item `body`, an item `headers` — as JSON-encoded strings; the
+tools parse those like their structured counterparts.
 
 #### frost_subscribe / frost_unsubscribe (added in v1)
 
@@ -867,6 +870,7 @@ de.fraunhofer.iosb.ilt.frostserver.mcp
 │   └── FrostResourceHandler              // frost://index, frost://model, templates → STA calls
 └── util/
     ├── StaJsonHelper                     // bounded pretty-print + parse + byte-cap check
+                                          //   + coercion of JSON-encoded string arguments
     └── McpSdkWorkarounds                  // session-presence hook + cancelled-notification
                                           //   handler on the SDK server builder
 ```
@@ -946,7 +950,7 @@ Class-level notes:
    *Deviation (implemented):* `FROST-Server.Core` publishes no test-jar, so the unit
    tests carry their own compact fake model, `TestModelMcp` (House/Room plus an
    admin-only `Safe` type, `@iot.id` primary key, an `Edm.Untyped` property and the STA
-   free-form `properties` object). Coverage: `StaJsonHelper` (parse/wrap), `McpSettings`
+   free-form `properties` object). Coverage: `StaJsonHelper` (parse/wrap/`coerceJsonValue`), `McpSettings`
    (defaults, allowlists), `FrostToolHandler` (version resolution, tool ACLs, read
    permission matrix incl. `allowAnonymousRead`, query validation, `$top` clamping,
    result wrapping, byte cap), `FrostToolQuery` argument parsing/assembly, and the two
@@ -987,11 +991,16 @@ Class-level notes:
      round-trip. The smoke test also drives a subscription round-trip: subscribe →
      create → notification on the client's `loggingConsumer` (envelope assertions)
      → unsubscribe (removed / 404) — implemented in `McpSmokeTest`. The batch round-trip
-     (`frost_batch`) runs on both API styles: v1.1 (`McpSmokeTest`, `{"@iot.id": "$1"}`
-      body references, atomicityGroup rollback/skip, `if` conditions incl. self-cleaning
-      delete — deletes answer 200, as `Service.handleDeleteEntity` does) and v2.0
-      (`McpSmokeTest20`, `{"@id": "$1"}` body navigation references plus an unbracketed
-      `"$1"` SWE-Common `resultType` definition reference). TestCore boots a
+      (`frost_batch`) runs on both API styles: v1.1 (`McpSmokeTest`, `{"@iot.id": "$1"}`
+       body references, atomicityGroup rollback/skip, `if` conditions incl. self-cleaning
+       delete — deletes answer 200, as `Service.handleDeleteEntity` does) and v2.0
+       (`McpSmokeTest20`, `{"@id": "$1"}` body navigation references plus an unbracketed
+       `"$1"` SWE-Common `resultType` definition reference). Both smoke tests also send
+       JSON-encoded string arguments (`frost_update` `changes` in both modes, and
+       `frost_batch` item `body`/`headers`) — the form strict MCP clients pass — and
+       assert they behave like the structured forms, including an id-less batch POST
+       (items without an `id` run but are not referenceable; fixes a former NPE in
+       `JsonBatchProcessor.storeEntityId`). TestCore boots a
      stand-alone `FrostMcpServer` next to the HTTP server, same DB. The MCP server's
      `CoreSettings` always gets a message bus for entity-change events — the in-JVM
      `InternalMessageBus` (no listeners, events dropped) sidesteps mosquitto without

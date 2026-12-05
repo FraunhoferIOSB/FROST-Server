@@ -175,7 +175,8 @@ PATCH, PUT and DELETE items in a single call, answered with one status per item
   create) and later items can reference it in `url` or `body` — e.g. a Datastream
   body `"Thing": {"@iot.id": "$1"}` (STA 1.x) or `"Thing": {"@id": "$1"}` (STA 2.0,
   where body navigation references must be objects; a plain string is rejected).
-  References work only inside the same `atomicityGroup`.
+  References work only inside the same `atomicityGroup`; items without an `id`
+  run normally but are not referenceable.
 * **Transactions:** items sharing an `atomicityGroup` run in one transaction; if an
   item fails, the group rolls back and the remaining items are skipped, answering
   400 with body "Skipped due to previous failure in atomicityGroup.".
@@ -185,3 +186,11 @@ PATCH, PUT and DELETE items in a single call, answered with one status per item
 * **Limits:** at most `mcp.maxBatchRequests` items per call. Batches require the
   [JSON batch extension](JsonBatchRequest.md) (`batchProcessing.enable`), which is
   enabled by default; without it the tool is not advertised.
+
+## Client compatibility
+
+Some MCP clients pass loosely-typed arguments — `frost_update`'s `changes`
+(patch object, changeset array) and `frost_batch`'s per-item `body` and
+`headers` — as JSON-encoded strings instead of structured values. The tools
+accept both: a JSON-encoded string is parsed and treated like the structured
+form.

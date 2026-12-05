@@ -43,6 +43,7 @@ import io.modelcontextprotocol.spec.McpSchema.CallToolRequest;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import io.modelcontextprotocol.spec.McpSchema.Tool;
 import io.modelcontextprotocol.spec.McpSchema.ToolAnnotations;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -108,14 +109,14 @@ public class ToolBatch implements FrostTool {
                 KEY_TYPE, TYPE_STRING,
                 KEY_DESCRIPTION, "STA path, relative to the version root, optionally with raw query options (GET items). A leading $id references an earlier item of the same atomicityGroup, e.g. '$1/Datastreams'."));
         itemProperties.put(KEY_BODY, Map.of(
-                KEY_TYPE, List.of(TYPE_OBJECT, TYPE_ARRAY),
-                KEY_DESCRIPTION, "The request body as STA JSON (an entity object; for a PATCH changeset an RFC 6902 JSON-Patch array, with headers {'content-type': 'application/json-patch+json'})."));
+                KEY_TYPE, List.of(TYPE_OBJECT, TYPE_ARRAY, TYPE_STRING),
+                KEY_DESCRIPTION, "The request body as STA JSON (an entity object; for a PATCH changeset an RFC 6902 JSON-Patch array, with headers {'content-type': 'application/json-patch+json'}). Also accepted as a JSON-encoded string."));
         itemProperties.put(KEY_ATOMICITY_GROUP, Map.of(
                 KEY_TYPE, TYPE_STRING,
                 KEY_DESCRIPTION, "Items sharing an atomicityGroup value run in one transaction: a failed item rolls back the group and the remaining group items answer 400. Without a group the item runs in its own transaction."));
         itemProperties.put(KEY_HEADERS, Map.of(
-                KEY_TYPE, TYPE_OBJECT,
-                KEY_DESCRIPTION, "Per-item request headers, e.g. {'return': 'representation'} via prefer (STA v2), or the content-type for a changeset."));
+                KEY_TYPE, List.of(TYPE_OBJECT, TYPE_STRING),
+                KEY_DESCRIPTION, "Per-item request headers, e.g. {'return': 'representation'} via prefer (STA v2), or the content-type for a changeset. Also accepted as a JSON-encoded string."));
         itemProperties.put(KEY_IF, Map.of(
                 KEY_TYPE, TYPE_STRING,
                 KEY_DESCRIPTION, "Skip condition: 'not $id' runs the item unless $id is registered; '$id' runs it only when it is. A skipped item answers 200 with 'Skipped due to if.'."));
@@ -183,8 +184,9 @@ public class ToolBatch implements FrostTool {
         if (requestList.size() > maxRequests) {
             throw FrostToolHandler.invalidParams("Batch carries " + requestList.size() + " items, over the mcp.maxBatchRequests cap of " + maxRequests + "; split it into several frost_batch calls.");
         }
+        final List<Object> batchItems = new ArrayList<>(requestList.size());
         for (Object item : requestList) {
-            validateItem(item);
+            batchItems.add(validateItem(item));
         }
         final String versionName = ToolGet.stringArg(arguments, KEY_VERSION);
         final Version version = handler.resolveVersion(versionName);
@@ -193,7 +195,7 @@ public class ToolBatch implements FrostTool {
             return handler.readDeniedResult(NAME, PATH_NAME, principal, version.urlPart, readGate);
         }
         final Map<String, Object> envelope = new LinkedHashMap<>();
-        envelope.put(KEY_REQUESTS, requestList);
+        envelope.put(KEY_REQUESTS, batchItems);
         final String batchJson = StaJsonHelper.writeValueAsString(envelope);
 
         final ServiceRequest serviceRequest = new ServiceRequest()
@@ -216,7 +218,7 @@ public class ToolBatch implements FrostTool {
         return handler.toCallToolResult(NAME, PATH_NAME, principal, version.urlPart, response);
     }
 
-    private static void validateItem(Object item) {
+    private static Map<String, Object> validateItem(Object item) {
         if (!(item instanceof Map<?, ?> itemMap)) {
             throw FrostToolHandler.invalidParams("Each entry of 'requests' must be a JSON object.");
         }
@@ -231,6 +233,26 @@ public class ToolBatch implements FrostTool {
         if (!(url instanceof String urlString) || urlString.isBlank()) {
             throw FrostToolHandler.invalidParams("Each batch item requires a non-empty 'url'.");
         }
+        // Strict MCP clients pass loosely-typed arguments (open object or
+        // object|array schemas) as JSON-encoded strings; coerce those back
+        // into structured form so the batch engine sees real objects.
+        final Map<String, Object> coerced = new LinkedHashMap<>();
+        for (Map.Entry<?, ?> entry : itemMap.entrySet()) {
+            final String key = String.valueOf(entry.getKey());
+            final Object value = entry.getValue();
+            coerced.put(key, KEY_BODY.equals(key) || KEY_HEADERS.equals(key)
+                    ? StaJsonHelper.coerceJsonValue(value)
+                    : value);
+        }
+        final Object body = coerced.get(KEY_BODY);
+        if (body != null && !(body instanceof Map) && !(body instanceof List)) {
+            throw FrostToolHandler.invalidParams("Batch item 'body' must be a JSON object (an STA entity) or array (an RFC 6902 JSON-Patch).");
+        }
+        final Object headers = coerced.get(KEY_HEADERS);
+        if (headers != null && !(headers instanceof Map)) {
+            throw FrostToolHandler.invalidParams("Batch item 'headers' must be a JSON object.");
+        }
+        return coerced;
     }
 
 }
