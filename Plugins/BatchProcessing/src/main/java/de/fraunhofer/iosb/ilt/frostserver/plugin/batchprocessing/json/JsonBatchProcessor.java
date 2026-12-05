@@ -195,6 +195,7 @@ public class JsonBatchProcessor implements Iterator<JsonBatchResultItem> {
                 }
                 if (groupFailed) {
                     next = new JsonBatchResultItem()
+                            .setId(item.getId())
                             .setStatus(400)
                             .setBodyNotFormatted("Skipped due to previous failure in atomicityGroup.");
                 } else {

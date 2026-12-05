@@ -273,8 +273,10 @@ public class McpSmokeTest extends AbstractTestClass {
         final List<Map<String, Object>> groupResponses = responsesOf(grouped);
         assertEquals(2, groupResponses.size());
         assertEquals(400, statusOf(groupResponses.get(0)), "The invalid POST item must fail.");
+        assertEquals("b1", groupResponses.get(0).get("id"), "A failed item must echo its request id.");
         assertEquals("Skipped due to previous failure in atomicityGroup.", bodyOf(groupResponses.get(1)),
                 "The second group item must be skipped after the failure.");
+        assertEquals("b2", groupResponses.get(1).get("id"), "A skipped group item must echo its request id.");
 
         // 'if' conditions: 'not $missing' runs since $missing is not
         // registered; '$4' runs since the earlier item registered it, and

@@ -179,7 +179,8 @@ PATCH, PUT and DELETE items in a single call, answered with one status per item
   run normally but are not referenceable.
 * **Transactions:** items sharing an `atomicityGroup` run in one transaction; if an
   item fails, the group rolls back and the remaining items are skipped, answering
-  400 with body "Skipped due to previous failure in atomicityGroup.".
+  400 with body "Skipped due to previous failure in atomicityGroup." (and echoing
+  their own request `id` when they carry one).
 * **Conditions:** an `if` expression (e.g. `"if": "$id"` runs only if `$id` exists,
   `"if": "not $id"` runs only if it does not) skips items with a 200 result instead
   of failing them — useful for idempotent "create-if-missing" batches.

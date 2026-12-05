@@ -399,8 +399,8 @@ statuses are the result. Batches are **not** subject to `mcp.maxTop` (`$top`
 inside items still is); the batch envelope is subject to `mcp.maxResultSize`.
 Items sharing an `atomicityGroup` run in one transaction that rolls back on
 the first failure; the remaining group items answer 400 with
-`"Skipped due to previous failure in atomicityGroup."`. Deletes answer
-`200 OK` (FROST's own `Service.handleDeleteEntity` semantics). Body `$id`
+`"Skipped due to previous failure in atomicityGroup."` (echoing their own
+request `id` when they carry one). Deletes answer `200 OK` (FROST's own `Service.handleDeleteEntity` semantics). Body `$id`
 references take the form the API version expects — `{"@iot.id": "$1"}` for
 STA 1.x, `{"@id": "$1"}` for STA 2.0 (v2 body navigation references must be
 objects; a plain string is rejected) — and expand to the referenced entity's
