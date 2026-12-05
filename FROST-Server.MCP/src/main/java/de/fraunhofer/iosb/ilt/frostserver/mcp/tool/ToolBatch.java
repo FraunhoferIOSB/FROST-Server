@@ -18,6 +18,7 @@
 package de.fraunhofer.iosb.ilt.frostserver.mcp.tool;
 
 import static de.fraunhofer.iosb.ilt.frostserver.mcp.tool.FrostToolHandler.KEY_ADDITIONAL_PROPERTIES;
+import static de.fraunhofer.iosb.ilt.frostserver.mcp.tool.FrostToolHandler.KEY_ANY_OF;
 import static de.fraunhofer.iosb.ilt.frostserver.mcp.tool.FrostToolHandler.KEY_DESCRIPTION;
 import static de.fraunhofer.iosb.ilt.frostserver.mcp.tool.FrostToolHandler.KEY_ENUM;
 import static de.fraunhofer.iosb.ilt.frostserver.mcp.tool.FrostToolHandler.KEY_ITEMS;
@@ -109,13 +110,18 @@ public class ToolBatch implements FrostTool {
                 KEY_TYPE, TYPE_STRING,
                 KEY_DESCRIPTION, "STA path, relative to the version root, optionally with raw query options (GET items). A leading $id references an earlier item of the same atomicityGroup, e.g. '$1/Datastreams'."));
         itemProperties.put(KEY_BODY, Map.of(
-                KEY_TYPE, List.of(TYPE_OBJECT, TYPE_ARRAY, TYPE_STRING),
+                KEY_ANY_OF, List.of(
+                        Map.of(KEY_TYPE, TYPE_OBJECT),
+                        Map.of(KEY_TYPE, TYPE_ARRAY),
+                        Map.of(KEY_TYPE, TYPE_STRING)),
                 KEY_DESCRIPTION, "The request body as STA JSON (an entity object; for a PATCH changeset an RFC 6902 JSON-Patch array, with headers {'content-type': 'application/json-patch+json'}). Also accepted as a JSON-encoded string."));
         itemProperties.put(KEY_ATOMICITY_GROUP, Map.of(
                 KEY_TYPE, TYPE_STRING,
                 KEY_DESCRIPTION, "Items sharing an atomicityGroup value run in one transaction: a failed item rolls back the group and the remaining group items answer 400. Without a group the item runs in its own transaction."));
         itemProperties.put(KEY_HEADERS, Map.of(
-                KEY_TYPE, List.of(TYPE_OBJECT, TYPE_STRING),
+                KEY_ANY_OF, List.of(
+                        Map.of(KEY_TYPE, TYPE_OBJECT),
+                        Map.of(KEY_TYPE, TYPE_STRING)),
                 KEY_DESCRIPTION, "Per-item request headers, e.g. {'return': 'representation'} via prefer (STA v2), or the content-type for a changeset. Also accepted as a JSON-encoded string."));
         itemProperties.put(KEY_IF, Map.of(
                 KEY_TYPE, TYPE_STRING,

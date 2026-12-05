@@ -75,6 +75,7 @@ import tools.jackson.databind.JsonNode;
 public class FrostToolHandler {
 
     public static final String KEY_ADDITIONAL_PROPERTIES = "additionalProperties";
+    public static final String KEY_ANY_OF = "anyOf";
     public static final String KEY_CODE = "code";
     public static final String KEY_COUNT = "count";
     public static final String KEY_DEFAULT = "default";

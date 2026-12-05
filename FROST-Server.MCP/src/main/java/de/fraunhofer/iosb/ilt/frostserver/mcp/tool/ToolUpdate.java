@@ -18,6 +18,7 @@
 package de.fraunhofer.iosb.ilt.frostserver.mcp.tool;
 
 import static de.fraunhofer.iosb.ilt.frostserver.mcp.tool.FrostToolHandler.KEY_ADDITIONAL_PROPERTIES;
+import static de.fraunhofer.iosb.ilt.frostserver.mcp.tool.FrostToolHandler.KEY_ANY_OF;
 import static de.fraunhofer.iosb.ilt.frostserver.mcp.tool.FrostToolHandler.KEY_DEFAULT;
 import static de.fraunhofer.iosb.ilt.frostserver.mcp.tool.FrostToolHandler.KEY_DESCRIPTION;
 import static de.fraunhofer.iosb.ilt.frostserver.mcp.tool.FrostToolHandler.KEY_ENUM;
@@ -92,7 +93,10 @@ public class ToolUpdate implements FrostTool {
                 KEY_TYPE, TYPE_STRING,
                 KEY_DESCRIPTION, "Path to the entity (or property) to update, e.g. 'Things(1)' or 'Things(1)/name'."));
         properties.put(KEY_CHANGES, Map.of(
-                KEY_TYPE, List.of(TYPE_OBJECT, TYPE_ARRAY, TYPE_STRING),
+                KEY_ANY_OF, List.of(
+                        Map.of(KEY_TYPE, TYPE_OBJECT),
+                        Map.of(KEY_TYPE, TYPE_ARRAY),
+                        Map.of(KEY_TYPE, TYPE_STRING)),
                 KEY_DESCRIPTION, "'patch': an STA JSON object (entity or single property value). 'changeset': a JSON Patch array of operations. Both also accepted as a JSON-encoded string."));
         properties.put(KEY_MODE, Map.of(
                 KEY_TYPE, TYPE_STRING,

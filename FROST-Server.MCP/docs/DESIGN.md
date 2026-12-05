@@ -307,7 +307,7 @@ path as `frost_get`. Follow-up pages: read `@iot.nextLink` from the result and i
     "required": ["path", "changes"],
     "properties": {
       "path":    { "type": "string", "description": "Path to the entity (or property) to update, e.g. 'Things(1)' or 'Things(1)/name'." },
-      "changes": { "type": ["object", "array", "string"], "description": "'patch': an STA JSON object (entity or single property value). 'changeset': a JSON Patch array of operations. Both also accepted as a JSON-encoded string, as passed by strict MCP clients." },
+      "changes": { "anyOf": [{"type": "object"}, {"type": "array"}, {"type": "string"}], "description": "'patch': an STA JSON object (entity or single property value). 'changeset': a JSON Patch array of operations. Both also accepted as a JSON-encoded string, as passed by strict MCP clients." },
       "mode":    { "type": "string", "enum": ["patch", "changeset"], "default": "patch", "description": "patch: PATCH semantics, only listed properties change (UPDATE_CHANGES). changeset: RFC 6902 JSON Patch (UPDATE_CHANGESET)." },
       "version": { "type": "string" }
     },
@@ -375,9 +375,9 @@ from `tools/list`, and an explicit call answers JSON-RPC `-32601`.
             "id":             { "type": "string", "description": "Reference name for $id references." },
             "method":         { "type": "string", "enum": ["GET", "POST", "PATCH", "PUT", "DELETE"], "description": "Case-insensitive." },
             "url":            { "type": "string", "description": "STA path relative to the version root; '$id' prefix references an earlier item." },
-            "body":          { "type": ["object", "array", "string"], "description": "POST/PATCH/PUT body (object) or JSON-Patch array; also accepted as a JSON-encoded string, as passed by strict MCP clients." },
+            "body":          { "anyOf": [{"type": "object"}, {"type": "array"}, {"type": "string"}], "description": "POST/PATCH/PUT body (object) or JSON-Patch array; also accepted as a JSON-encoded string, as passed by strict MCP clients." },
             "atomicityGroup": { "type": "string", "description": "Items sharing a group roll back together; $id references work only inside a group." },
-            "headers":       { "type": ["object", "string"], "description": "e.g. {\"content-type\": \"application/json-patch+json\"} for a JSON-Patch change set; also accepted as a JSON-encoded string." },
+            "headers":       { "anyOf": [{"type": "object"}, {"type": "string"}], "description": "e.g. {\"content-type\": \"application/json-patch+json\"} for a JSON-Patch change set; also accepted as a JSON-encoded string." },
             "if":            { "type": "string", "description": "Run only if the referenced $ids are (not) present; skipped items answer 200." }
           },
           "additionalProperties": false
@@ -407,7 +407,10 @@ objects; a plain string is rejected) — and expand to the referenced entity's
 selfLink. Item `id`s are optional: an item without an `id` runs normally but
 is not referenceable. Strict MCP clients pass loosely-typed arguments —
 `changes`, an item `body`, an item `headers` — as JSON-encoded strings; the
-tools parse those like their structured counterparts.
+tools parse those like their structured counterparts. These unions are written
+as `anyOf` with single-type branches, not as `type` arrays: a `type` array is
+valid JSON Schema but breaks tool-schema translations onto single-type
+dialects such as the OpenAPI subset used by Gemini function declarations.
 
 #### frost_subscribe / frost_unsubscribe (added in v1)
 
