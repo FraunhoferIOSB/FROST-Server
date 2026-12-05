@@ -31,14 +31,11 @@ Central; in the 2.x line the servlet transports live *inside* `mcp-core`; the ol
 
 ### Non-Goals (for v1)
 
-* **No generated per-entity-type tools** ("Layer 2"). Model knowledge is offered through
-  tool *descriptions*, input *enums* and *resources* that are generated at runtime from the
-  `ModelRegistry` — see §5.2. Revisit later.
-* **No batch processing tool.** The STA batch/`$batch` machinery
-  (`Plugins/BatchProcessing`) is not mapped to MCP in v1.
-* **No server→client notifications / subscriptions.** Mapping `MessageBus`/
-  MQTT-style entity-change events to MCP notifications is future work; v1 is
-  strictly request→response.
+ * **No generated per-entity-type tools** ("Layer 2"). Model knowledge is offered through
+   tool *descriptions*, input *enums* and *resources* that are generated at runtime from the
+   `ModelRegistry` — see §5.2. Revisit later.
+ * **No server→client notifications / subscriptions — DONE (v1, `frost_subscribe`).**
+   Sessions can subscribe to change notifications; see §5.3.
 * **No custom streaming JSON-RPC layer.** We use the official MCP Java SDK, which
   buffers tool results in memory. This is acceptable **because** results are capped
   (§8). The server-side streaming goals tracked in `FROST-Server.MCP/issues.txt`
@@ -157,8 +154,8 @@ descriptions, enums and resources are generated from the live `ModelRegistry`.
 
 Design rule: **fixed, small, path/query-addressed tool set** ("Layer 1"). The STA path
 language already encodes entity sets, entities, navigation links, property access (`/name`,
-`/$value`), so six data tools are complete for any model; §5.1 adds the two
-subscription tools (session state, not model surface).
+`/$value`), so six data tools are complete for any model; §5.1 adds the three
+session tools (`frost_batch`, `frost_subscribe`, `frost_unsubscribe`).
 
 ### 5.1 Tool List
 
@@ -170,6 +167,7 @@ subscription tools (session state, not model surface).
 | `frost_update` | PATCH (patch/changeset) an existing entity | `UPDATE_CHANGES` / `UPDATE_CHANGESET` | `destructiveHint: false`, `idempotentHint: true` |
 | `frost_replace` | PUT an existing entity — full replace | `UPDATE_ALL` | `destructiveHint: true`, `idempotentHint: true` |
 | `frost_delete` | DELETE an entity | `DELETE` | `destructiveHint: true`, `idempotentHint: true` |
+| `frost_batch` | Send a JSON batch (`/$batch`) of GET/POST/PATCH/PUT/DELETE items in one call; per-item statuses, `$id` references, `atomicityGroup` transactions, `if` conditions | `batchProcess` (`Plugins/BatchProcessing`) | `destructiveHint: true`, `idempotentHint: false` |
 | `frost_subscribe` | Subscribe the session to change notifications on an entity set or single entity | message bus (`EntityChangedMessage`) | `readOnlyHint: true`, `idempotentHint: true` |
 | `frost_unsubscribe` | Remove one (by id) or all subscriptions of the session | registry | `readOnlyHint: true`, `idempotentHint: false` |
 
@@ -189,6 +187,11 @@ signals the danger to the LLM.
 can contain `remove`/`replace` ops: destructive ops in a JSON Patch are explicit in the
 request (one does not accidentally add a `remove` op), whereas the PUT hazard is precisely
 the *omitted* properties being wiped — so only `frost_replace` needs the hint.
+
+Rationale for `frost_batch` annotations: a batch can contain DELETE items, so
+`destructiveHint` is true (`idempotentHint` false, as POST items create fresh entities on
+retry). Per-item errors do **not** make the tool call an error — the batch answers with one
+success envelope carrying the per-item statuses, exactly like the HTTP `$batch` endpoint.
 
 ### 5.2 Model-Generated Bits (within the fixed tool set)
 
@@ -347,6 +350,61 @@ path as `frost_get`. Follow-up pages: read `@iot.nextLink` from the result and i
   }
 }
 ```
+
+#### frost_batch
+
+Maps the SensorThings JSON batch extension (see
+`docs/extensions/JsonBatchRequest.md`) to MCP. Requires the `BatchProcessing`
+plugin (`batchProcessing.enable`, on by default); without it the tool is absent
+from `tools/list`, and an explicit call answers JSON-RPC `-32601`.
+
+```jsonc
+{
+  "name": "frost_batch",
+  "inputSchema": {
+    "type": "object",
+    "required": ["requests"],
+    "properties": {
+      "requests": {
+        "type": "array", "minItems": 1,
+        "description": "Ordered list of batch items (max mcp.maxBatchRequests).",
+        "items": {
+          "type": "object",
+          "required": ["method", "url"],
+          "properties": {
+            "id":             { "type": "string", "description": "Reference name for $id references." },
+            "method":         { "type": "string", "enum": ["GET", "POST", "PATCH", "PUT", "DELETE"], "description": "Case-insensitive." },
+            "url":            { "type": "string", "description": "STA path relative to the version root; '$id' prefix references an earlier item." },
+            "body":          { "type": ["object", "array"], "description": "POST/PATCH/PUT body (object) or JSON-Patch array." },
+            "atomicityGroup": { "type": "string", "description": "Items sharing a group roll back together; $id references work only inside a group." },
+            "headers":       { "type": "object", "description": "e.g. {\"content-type\": \"application/json-patch+json\"} for a JSON-Patch change set." },
+            "if":            { "type": "string", "description": "Run only if the referenced $ids are (not) present; skipped items answer 200." }
+          },
+          "additionalProperties": false
+        }
+      },
+      "version": { "type": "string" }
+    },
+    "additionalProperties": false
+  }
+}
+// success structuredContent: the JSON batch response
+// { "responses": [ { "id": "1", "status": 201, "location": "…/Things(15)" },
+//                  { "id": "2", "status": 400, "body": { "code": 400, … } },
+//                  { "id": "3", "status": 200, "body": "Skipped due to if." } ] }
+```
+
+Notes: a failed item does **not** make the tool call an error — the per-item
+statuses are the result. Batches are **not** subject to `mcp.maxTop` (`$top`
+inside items still is); the batch envelope is subject to `mcp.maxResultSize`.
+Items sharing an `atomicityGroup` run in one transaction that rolls back on
+the first failure; the remaining group items answer 400 with
+`"Skipped due to previous failure in atomicityGroup."`. Deletes answer
+`200 OK` (FROST's own `Service.handleDeleteEntity` semantics). Body `$id`
+references take the form the API version expects — `{"@iot.id": "$1"}` for
+STA 1.x, `{"@id": "$1"}` for STA 2.0 (v2 body navigation references must be
+objects; a plain string is rejected) — and expand to the referenced entity's
+selfLink.
 
 #### frost_subscribe / frost_unsubscribe (added in v1)
 
@@ -522,13 +580,14 @@ the `settings-annotation` processor so they appear in generated docs):
 | `mcp.defaultVersion` | string | *first registered default version, usually `v1.1`* | Used when a tool call omits `version`. Resolved via `PluginManager.getVersion(...)`. |
 | `mcp.maxTop` | int | 100 | Paging cap (§8.1). |
 | `mcp.maxResultSize` | int (bytes) | 1048576 | Byte cap (§8.2). |
-| `mcp.allowTools` | — | `get,query,create,update,replace,delete,subscribe,unsubscribe` | Comma-separated list of enabled tools; lets deployments expose a read-only MCP ("get,query") or a write MCP. |
+| `mcp.allowTools` | — | `get,query,create,update,replace,delete,batch,subscribe,unsubscribe` | Comma-separated list of enabled tools; lets deployments expose a read-only MCP ("get,query") or a write MCP. |
 | `mcp.auth.requireAuthenticated` | boolean | false | When true, anonymous MCP sessions (unauthenticated principal) are rejected; default follows the container outcome like STA does. |
 | `mcp.exposedEndpoints` | string | (empty) | Comma-separated MCP endpoint URLs advertised in the index document `serverSettings` (next to the MQTT endpoints). Empty: not advertised. |
 | `mcp.maxRequestSize` | int (bytes) | 16777216 | Byte cap on a single MCP request (JSON-RPC message), mapped to the SDK transport's `maxRequestSize`. |
 | `mcp.keepAliveIntervalSec` | int (sec) | 1800 | Transport keep-alive interval, mapped to the SDK transport's `keepAliveInterval`. |
 | `mcp.sessionSweepIntervalSec` | int (sec) | 1800 | Stale-session sweep interval, mapped to the SDK transport's `sessionSweepInterval`. |
 | `mcp.maxSubscriptionsPerSession` | int | 16 | Per-session cap on active subscriptions; the 4th-beyond-cap `frost_subscribe` answers 429 (§14.3). |
+| `mcp.maxBatchRequests` | int | 100 | Per-call cap on the number of items in a `frost_batch` call; more items answer an argument error (`-32602`). `frost_batch` additionally requires the `BatchProcessing` plugin (`batchProcessing.enable`). |
 
 The SDK has no string-keyed config interface like Moquette's `IConfig` (which
 `ConfigWrapper` bridges to `Settings` in the MQTT module); it is a fixed, typed
@@ -694,6 +753,9 @@ same request types the STA plugin decodes for the same HTTP methods/content type
 | `409/4xx` duplicates etc. | as 4xx tool result. |
 | `500` internal (`errorResponse` 500, unexpected exception) | Tool result, `isError: true`, generic message (details in server log, honour existing "See logs for details." behaviour). |
 | `tools/call` with disabled tool name (mcp.allowTools) | JSON-RPC `-32601 Method not found`. |
+| `tools/call` for `frost_batch` without the BatchProcessing plugin | JSON-RPC `-32601 Method not found` (tool not registered). |
+| `frost_batch` argument problems (empty/too many items, missing method/url) | JSON-RPC protocol error `-32602` (same class as parse failures above). |
+| `frost_batch` with failed items | **Success** result: the batch envelope carries the per-item statuses (the call itself is not an error). |
 | Byte cap exceeded (§8.2) | Tool result, `isError: true`, `{ "statusCode": 499-ish "tooLarge" code?}` — defined as `"statusCode": 413, "message": "…" }` guidance text (see §8.2). |
 | Subscription path/option gate failure (§14.3: options on entity sub, property path, unknown set) | JSON-RPC protocol error `-32602` (same class as parse failures above). |
 | Subscription cap exceeded (§14.3, `mcp.maxSubscriptionsPerSession`) | Tool result, `isError: true`, `{ "statusCode": 429, "message": … }`. |
@@ -779,14 +841,15 @@ de.fraunhofer.iosb.ilt.frostserver.mcp
 ├── tool/
 │   ├── FrostToolHandler                  // shared execution skeleton: validate → ServiceRequest
 │   │                                     //   → Service.execute → cap → CallToolResult (§11.1)
-│   ├── FrostToolGet                      // frost_get
-│   ├── FrostToolQuery                    // frost_query (assembles STA query string)
-│   ├── FrostToolCreate                   // frost_create (Prefer handling)
-│   ├── FrostToolUpdate                   // frost_update (patch / changeset)
-│   ├── FrostToolReplace                  // frost_replace (put: full replace)
-│   ├── FrostToolDelete                   // frost_delete
-│   ├── FrostToolSubscribe                // frost_subscribe (session → registry, §14.3)
-│   └── FrostToolUnsubscribe              // frost_unsubscribe
+│   ├── ToolGet                           // frost_get
+│   ├── ToolQuery                         // frost_query (assembles STA query string)
+│   ├── ToolCreate                        // frost_create (Prefer handling)
+│   ├── ToolUpdate                        // frost_update (patch / changeset)
+│   ├── ToolReplace                       // frost_replace (put: full replace)
+│   ├── ToolDelete                        // frost_delete
+│   ├── ToolBatch                         // frost_batch (JSON batch; gated on BatchProcessing)
+│   ├── ToolSubscribe                      // frost_subscribe (session → registry, §14.3)
+│   └── ToolUnsubscribe                    // frost_unsubscribe
 ├── subscription/                         // §14.3 (implemented)
 │   ├── FrostSubscriptionRegistry         // per-server registry: sessionId → subscriptions;
 │   │                                     //   bus listener, dedupe, cap, visibility, cleanup
@@ -844,8 +907,15 @@ Class-level notes:
    full JSON-Schemas derived from the model. Trigger to revisit: evidence that generic
    tools + `frost://model` are not sufficient for agent accuracy, or per-type output
    schemas are required by clients.
-2. **Batch tool** mapping to `Plugins/BatchProcessing` (deep-insert bundling, transactions
-   over many operations).
+2. **Batch tool — DONE (v1):** `frost_batch` maps the JSON batch extension
+   (`https://fraunhoferiosb.github.io/FROST-Server/extensions/JsonBatchRequest.md`) to
+   MCP: ordered GET/POST/PATCH/PUT/DELETE items in one call, per-item statuses,
+   `$id` references, `atomicityGroup` transactions (rollback on failure, remaining group
+   items answered as skipped) and `if` conditions. Gated on the `BatchProcessing` plugin
+   (`batchProcessing.enable`), capped by `mcp.maxBatchRequests`; covered by the
+   `McpSmokeTest` (v1.1 `@iot.id`-style body references, rollback, `if`) and
+   `McpSmokeTest20` (v2.0 selfLink-style references with a SWE-Common `resultType`)
+   batch round-trips.
 3. **Notifications/subscriptions — DONE (v1):** `frost_subscribe`/`frost_unsubscribe`
    map `MessageBus` `EntityChangedMessage`s to MCP logging notifications (`logger "frost"`,
    level INFO) via a per-server `FrostSubscriptionRegistry` (dedupe by canonical topic,
@@ -916,7 +986,12 @@ Class-level notes:
     (404 → isError result), auth on/off (anonymous vs. filter-secured), free-form property
      round-trip. The smoke test also drives a subscription round-trip: subscribe →
      create → notification on the client's `loggingConsumer` (envelope assertions)
-     → unsubscribe (removed / 404) — implemented in `McpSmokeTest`. TestCore boots a
+     → unsubscribe (removed / 404) — implemented in `McpSmokeTest`. The batch round-trip
+     (`frost_batch`) runs on both API styles: v1.1 (`McpSmokeTest`, `{"@iot.id": "$1"}`
+      body references, atomicityGroup rollback/skip, `if` conditions incl. self-cleaning
+      delete — deletes answer 200, as `Service.handleDeleteEntity` does) and v2.0
+      (`McpSmokeTest20`, `{"@id": "$1"}` body navigation references plus an unbracketed
+      `"$1"` SWE-Common `resultType` definition reference). TestCore boots a
      stand-alone `FrostMcpServer` next to the HTTP server, same DB. The MCP server's
      `CoreSettings` always gets a message bus for entity-change events — the in-JVM
      `InternalMessageBus` (no listeners, events dropped) sidesteps mosquitto without

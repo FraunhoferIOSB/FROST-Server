@@ -51,7 +51,7 @@ The MCP server can be added next to an existing instance sharing the same databa
 
 ## Tools
 
-Agents interact with the server through eight tools, which cover the full SensorThings
+Agents interact with the server through nine tools, which cover the full SensorThings
 API path and query language:
 
 | Tool | Purpose |
@@ -62,6 +62,7 @@ API path and query language:
 | `frost_update` | Patch entities: `mode=patch` sends the changed properties, `mode=changeset` sends an RFC 6902 JSON Patch. |
 | `frost_replace` | Replace an entity (PUT semantics). |
 | `frost_delete` | Delete an entity by id path, e.g. `Things(1)`. |
+| `frost_batch` | Send a JSON batch (`/$batch`) of GET/POST/PATCH/PUT/DELETE items in one call; per-item statuses, `$id` references, `atomicityGroup` transactions and `if` conditions (requires the BatchProcessing plugin, on by default). |
 | `frost_subscribe` | Subscribe the session to entity-change notifications: an entity set (optionally narrowed with `$filter` and `$select`) or a single entity. |
 | `frost_unsubscribe` | Remove one subscription (by id) or all subscriptions of the session. |
 
@@ -136,7 +137,7 @@ The MCP server has the following settings, in the `mcp.` group:
 * **mcp.maxResultSize:** Default: `1048576` (1 MB)
   The maximum result size, applied after paging. Larger answers are refused with a
   message instructing the agent to narrow the query.
-* **mcp.allowTools:** Default: `get,query,create,update,replace,delete,subscribe,unsubscribe`
+* **mcp.allowTools:** Default: `get,query,create,update,replace,delete,batch,subscribe,unsubscribe`
   Comma-separated list of enabled tools. A read-only MCP server, for example, uses
   `get,query`. Tools not in the list are not advertised to clients.
 * **mcp.auth.requireAuthenticated:** Default: `false`
@@ -159,3 +160,28 @@ The MCP server has the following settings, in the `mcp.` group:
 * **mcp.maxSubscriptionsPerSession:** Default: `16`
   The maximum number of active subscriptions per MCP session; further
   `frost_subscribe` calls answer with status code 429.
+* **mcp.maxBatchRequests:** Default: `100`
+  The maximum number of items per `frost_batch` call; larger batches are rejected
+  with an argument error.
+
+## Batches
+
+`frost_batch` exposes the JSON batch extension (see
+[JsonBatchRequest.md](JsonBatchRequest.md)) as a tool: an ordered list of GET, POST,
+PATCH, PUT and DELETE items in a single call, answered with one status per item
+(the call itself is an error only for argument problems, not for failed items).
+
+* **References:** an item can register its result as `$id` (e.g. `"id": "1"` on a
+  create) and later items can reference it in `url` or `body` — e.g. a Datastream
+  body `"Thing": {"@iot.id": "$1"}` (STA 1.x) or `"Thing": {"@id": "$1"}` (STA 2.0,
+  where body navigation references must be objects; a plain string is rejected).
+  References work only inside the same `atomicityGroup`.
+* **Transactions:** items sharing an `atomicityGroup` run in one transaction; if an
+  item fails, the group rolls back and the remaining items are skipped, answering
+  400 with body "Skipped due to previous failure in atomicityGroup.".
+* **Conditions:** an `if` expression (e.g. `"if": "$id"` runs only if `$id` exists,
+  `"if": "not $id"` runs only if it does not) skips items with a 200 result instead
+  of failing them — useful for idempotent "create-if-missing" batches.
+* **Limits:** at most `mcp.maxBatchRequests` items per call. Batches require the
+  [JSON batch extension](JsonBatchRequest.md) (`batchProcessing.enable`), which is
+  enabled by default; without it the tool is not advertised.

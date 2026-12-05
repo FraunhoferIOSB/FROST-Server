@@ -17,6 +17,7 @@
  */
 package de.fraunhofer.iosb.ilt.statests.mcp;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -37,7 +38,9 @@ import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assertions;
@@ -51,7 +54,9 @@ import org.slf4j.LoggerFactory;
  * deployment (same database, no bus of its own) and drives it with the MCP Java
  * SDK client. The test server registers mcp.defaultVersion=v1.1, so all calls
  * pass their version explicitly; this class covers the $metadata document,
- * which only the v2.0 (and OData) versions serve.
+ * which only the v2.0 (and OData) versions serve, and a JSON batch round-trip
+ * (frost_batch) in v2.0 style, where unbracketed $id references become quoted
+ * selfLinks.
  */
 public class McpSmokeTest20 extends AbstractTestClass {
 
@@ -155,6 +160,65 @@ public class McpSmokeTest20 extends AbstractTestClass {
                 "Query options other than $format=json must raise an MCP error.");
     }
 
+    @Test
+    void testBatchRoundTrip() {
+        LOGGER.info("  testBatchRoundTrip");
+        // A JSON batch in v2.0 style. Unbracketed $id references expand to
+        // the quoted relative selfLink of the referenced entity, both in urls
+        // and in bodies: the Datastream references the created ObservedProperty
+        // through the definition of its SWE-Common resultType, and the Thing
+        // through an @id body navigation reference.
+        final Map<String, Object> obsProp = Map.of(
+                "name", "MCP20 Batch ObservedProperty",
+                "definition", "http://example.com/mcp20-batch-measurement",
+                "description", "Deep-created by the MCP batch test.");
+        final Map<String, Object> thing = Map.of(
+                "name", "MCP20 Batch Thing",
+                "description", "Created by the MCP batch test.");
+        final Map<String, Object> datastream = Map.of(
+                "name", "MCP20 Batch Datastream",
+                "description", "Deep-inserted by the MCP batch test.",
+                "resultType", Map.of(
+                        "type", "Quantity",
+                        "label", "Air temperature",
+                        "definition", "$1",
+                        "uom", Map.of(
+                                "label", "degree celcius",
+                                "symbol", "\u00b0C",
+                                "code", "ucum:T")),
+                // v2 body references are @id objects: the batch layer expands
+                // "$2" to the relative selfLink "Things(N)", which v2 accepts
+                // inside an @id reference.
+                "Thing", Map.of("@id", "$2"),
+                "Sensor", Map.of(
+                        "name", "MCP20 Batch Sensor",
+                        "description", "Deep-created by the MCP batch test."));
+        CallToolResult batched = callTool("frost_batch", Map.of(
+                "requests", List.of(
+                        Map.of("id", "1", "atomicityGroup", "g1", "method", "POST", "url", "ObservedProperties", "body", obsProp),
+                        Map.of("id", "2", "atomicityGroup", "g1", "method", "POST", "url", "Things", "body", thing),
+                        Map.of("id", "3", "atomicityGroup", "g1", "method", "POST", "url", "Datastreams", "body", datastream),
+                        Map.of("id", "4", "atomicityGroup", "g1", "method", "GET", "url", "$2?$select=name")),
+                "version", "v2.0"));
+        assertFalse(isError(batched), "The batch must answer with one success envelope: " + textOf(batched));
+        final List<Map<String, Object>> responses = responsesOf(batched);
+        assertEquals(4, responses.size(), "The batch must answer one item per request.");
+        assertEquals(201, statusOf(responses.get(0)), "The ObservedProperty item must be created.");
+        assertNotNull(responses.get(0).get("location"), "The created ObservedProperty item must carry a location.");
+        assertEquals(201, statusOf(responses.get(1)), "The Thing item must be created.");
+        assertEquals(201, statusOf(responses.get(2)), "The Datastream item must be created, using both body references: " + textOf(batched));
+        assertEquals(200, statusOf(responses.get(3)), "The GET item must read the referenced Thing.");
+        final Object readName = objectBodyOf(responses.get(3)).get("name");
+        assertEquals("MCP20 Batch Thing", readName, "The GET item must read the batch-created Thing.");
+
+        // Cleanup, through MCP tools only: the batch-created Datastream,
+        // Thing and the deep-created Sensor and ObservedProperty.
+        deleteByName("Datastreams", "MCP20 Batch Datastream");
+        deleteByName("Things", "MCP20 Batch Thing");
+        deleteByName("Sensors", "MCP20 Batch Sensor");
+        deleteByName("ObservedProperties", "MCP20 Batch ObservedProperty");
+    }
+
     private CallToolResult callTool(String name, Map<String, Object> arguments) {
         return mcpClient.callTool(CallToolRequest.builder(name).arguments(arguments).build());
     }
@@ -168,6 +232,67 @@ public class McpSmokeTest20 extends AbstractTestClass {
             return "";
         }
         return String.valueOf(result.content().get(0));
+    }
+
+    private static Map<String, Object> structuredMap(CallToolResult result) {
+        final Object structured = result.structuredContent();
+        assertNotNull(structured, "The result must carry structuredContent.");
+        assertTrue(structured instanceof Map, "The structuredContent must be a JSON object.");
+        final Map<String, Object> map = new LinkedHashMap<>();
+        for (Map.Entry<?, ?> entry : ((Map<?, ?>) structured).entrySet()) {
+            map.put(String.valueOf(entry.getKey()), entry.getValue());
+        }
+        return map;
+    }
+
+    private static List<Map<String, Object>> responsesOf(CallToolResult result) {
+        final Object responses = structuredMap(result).get("responses");
+        assertTrue(responses instanceof List, "The batch result must carry a responses array.");
+        final List<Map<String, Object>> list = new ArrayList<>();
+        for (Object item : (List<?>) responses) {
+            assertTrue(item instanceof Map, "Each batch response item must be a JSON object.");
+            final Map<String, Object> map = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : ((Map<?, ?>) item).entrySet()) {
+                map.put(String.valueOf(entry.getKey()), entry.getValue());
+            }
+            list.add(map);
+        }
+        return list;
+    }
+
+    private static int statusOf(Map<String, Object> responseItem) {
+        final Object status = responseItem.get("status");
+        assertNotNull(status, "A batch response item must carry a status.");
+        return ((Number) status).intValue();
+    }
+
+    private static Map<String, Object> objectBodyOf(Map<String, Object> responseItem) {
+        final Object body = responseItem.get("body");
+        assertNotNull(body, "A batch response item must carry a body.");
+        assertTrue(body instanceof Map, "The batch response body must be a JSON object.");
+        final Map<String, Object> map = new LinkedHashMap<>();
+        for (Map.Entry<?, ?> entry : ((Map<?, ?>) body).entrySet()) {
+            map.put(String.valueOf(entry.getKey()), entry.getValue());
+        }
+        return map;
+    }
+
+    private void deleteByName(String entitySet, String name) {
+        CallToolResult found = callTool("frost_query", Map.of(
+                "entitySet", entitySet,
+                "filter", "name eq '" + name + "'"));
+        assertFalse(isError(found), "Querying " + entitySet + " must succeed: " + textOf(found));
+        final Object value = structuredMap(found).get("value");
+        if (value instanceof List<?> entities) {
+            for (Object entity : entities) {
+                Object id = ((Map<?, ?>) entity).get("@id");
+                if (id == null) {
+                    id = ((Map<?, ?>) entity).get("@iot.id");
+                }
+                CallToolResult deleted = callTool("frost_delete", Map.of("path", entitySet + "(" + id + ")"));
+                assertFalse(isError(deleted), "Deleting the " + entitySet + " must succeed: " + textOf(deleted));
+            }
+        }
     }
 
 }

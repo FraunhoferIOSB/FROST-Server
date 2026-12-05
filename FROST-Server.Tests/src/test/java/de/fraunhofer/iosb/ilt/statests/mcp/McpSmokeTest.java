@@ -20,6 +20,7 @@ package de.fraunhofer.iosb.ilt.statests.mcp;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.fraunhofer.iosb.ilt.frostclient.json.SimpleJsonMapper;
@@ -40,6 +41,7 @@ import io.modelcontextprotocol.spec.McpSchema.ReadResourceResult;
 import io.modelcontextprotocol.spec.McpSchema.ResourceContents;
 import io.modelcontextprotocol.spec.McpSchema.TextResourceContents;
 import io.modelcontextprotocol.spec.McpSchema.Tool;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -60,8 +62,10 @@ import tools.jackson.core.JacksonException;
  * alongside the regular HTTP/MQTT test servers (same database, no bus of its
  * own) and drives it with the MCP Java SDK client over the streamable-HTTP
  * transport: initialize handshake, tools/list, a full CRUD round-trip through
- * the frost_* tools, error mapping, the frost:// resources, and a subscription
- * round-trip with a logging-notification consumer.
+ * the frost_* tools, a JSON batch round-trip (frost_batch, with $id
+ * references, atomicityGroup rollback and 'if' conditions), error mapping,
+ * the frost:// resources, and a subscription round-trip with a
+ * logging-notification consumer.
  */
 public class McpSmokeTest extends AbstractTestClass {
 
@@ -73,6 +77,7 @@ public class McpSmokeTest extends AbstractTestClass {
     private static final Set<String> EXPECTED_TOOLS = Set.of(
             "frost_get", "frost_query", "frost_create",
             "frost_update", "frost_replace", "frost_delete",
+            "frost_batch",
             "frost_subscribe", "frost_unsubscribe");
 
     private static final ConcurrentLinkedQueue<LoggingMessageNotification> loggingNotifications = new ConcurrentLinkedQueue<>();
@@ -130,7 +135,7 @@ public class McpSmokeTest extends AbstractTestClass {
         LOGGER.info("  testToolsList");
         List<Tool> tools = mcpClient.listTools().tools();
         Set<String> names = tools.stream().map(Tool::name).collect(Collectors.toSet());
-        assertEquals(EXPECTED_TOOLS, names, "All eight generic tools must be listed.");
+        assertEquals(EXPECTED_TOOLS, names, "All nine generic tools must be listed.");
         for (Tool tool : tools) {
             assertTrue(tool.description() != null && !tool.description().isBlank(),
                     "Tool " + tool.name() + " must carry a description.");
@@ -207,6 +212,100 @@ public class McpSmokeTest extends AbstractTestClass {
         Map<String, Object> goneError = structuredMap(gone);
         assertEquals(404, ((Number) goneError.get("statusCode")).intValue(),
                 "The error must carry the STA status code.");
+    }
+
+    @Test
+    void testBatchRoundTrip() {
+        LOGGER.info("  testBatchRoundTrip");
+        // One atomicity group: create a Thing, then a Datastream deep insert
+        // referencing it through the $1 body reference, then read the Thing
+        // back through the $1 url reference.
+        final Map<String, Object> thing = Map.of(
+                "name", "MCP Batch Thing",
+                "description", "Created by the MCP batch test.");
+        final Map<String, Object> datastream = Map.of(
+                "name", "MCP Batch Datastream",
+                "description", "Deep-inserted by the MCP batch test.",
+                "observationType", "http://www.opengis.net/def/observationType/OGCOM/2.0/OM_Measurement",
+                "unitOfMeasurement", Map.of(
+                        "name", "Degree Celsius",
+                        "symbol", "\u00b0C",
+                        "definition", "http://unitsofmeasure.org/ucum.html#para-30"),
+                "Thing", Map.of("@iot.id", "$1"),
+                "Sensor", Map.of(
+                        "name", "MCP Batch Sensor",
+                        "description", "Deep-inserted by the MCP batch test.",
+                        "encodingType", "text/html",
+                        "metadata", "http://example.com/mcp-batch-sensor"),
+                "ObservedProperty", Map.of(
+                        "name", "MCP Batch ObservedProperty",
+                        "definition", "http://example.com/mcp-batch-measurement",
+                        "description", "Deep-inserted by the MCP batch test."));
+        CallToolResult batched = callTool("frost_batch", Map.of(
+                "requests", List.of(
+                        Map.of("id", "1", "atomicityGroup", "g1", "method", "POST", "url", "Things", "body", thing),
+                        Map.of("id", "2", "atomicityGroup", "g1", "method", "POST", "url", "Datastreams", "body", datastream),
+                        Map.of("id", "3", "atomicityGroup", "g1", "method", "GET", "url", "$1?$select=name")),
+                "version", "v1.1"));
+        assertFalse(isError(batched), "The batch must answer with one success envelope: " + textOf(batched));
+        final List<Map<String, Object>> responses = responsesOf(batched);
+        assertEquals(3, responses.size(), "The batch must answer one item per request.");
+        assertEquals(201, statusOf(responses.get(0)), "The Thing item must be created.");
+        assertNotNull(responses.get(0).get("location"), "The created Thing item must carry a location.");
+        assertEquals(201, statusOf(responses.get(1)), "The Datastream item must be created.");
+        assertEquals(200, statusOf(responses.get(2)), "The GET item must read the referenced Thing.");
+        final Object readName = objectBodyOf(responses.get(2)).get("name");
+        assertEquals("MCP Batch Thing", readName, "The GET item must read the batch-created Thing.");
+
+        // A failing atomicityGroup rolls back: the invalid POST fails, and
+        // the second group item is skipped without executing.
+        CallToolResult grouped = callTool("frost_batch", Map.of(
+                "requests", List.of(
+                        Map.of("id", "b1", "atomicityGroup", "g1", "method", "POST", "url", "Sensors",
+                                "body", Map.of("description", "Missing name and encodingType, this fails.")),
+                        Map.of("id", "b2", "atomicityGroup", "g1", "method", "POST", "url", "Sensors",
+                                "body", Map.of(
+                                        "name", "MCP Grouped Sensor",
+                                        "description", "Must never be created.",
+                                        "encodingType", "text/html",
+                                        "metadata", "http://example.com/mcp-batch-sensor")))));
+        assertFalse(isError(grouped), "A batch with failed items still answers with one success envelope: " + textOf(grouped));
+        final List<Map<String, Object>> groupResponses = responsesOf(grouped);
+        assertEquals(2, groupResponses.size());
+        assertEquals(400, statusOf(groupResponses.get(0)), "The invalid POST item must fail.");
+        assertEquals("Skipped due to previous failure in atomicityGroup.", bodyOf(groupResponses.get(1)),
+                "The second group item must be skipped after the failure.");
+
+        // 'if' conditions: 'not $missing' runs since $missing is not
+        // registered; '$4' runs since the earlier item registered it, and
+        // deletes the Thing again, cleaning up after itself.
+        CallToolResult conditioned = callTool("frost_batch", Map.of(
+                "requests", List.of(
+                        Map.of("id", "4", "atomicityGroup", "g2", "method", "POST", "url", "Things",
+                                "if", "not $missing",
+                                "body", Map.of("name", "MCP Conditional Thing", "description", "For the if-test.")),
+                        Map.of("id", "5", "atomicityGroup", "g2", "method", "DELETE", "url", "$4", "if", "$4"))));
+        assertFalse(isError(conditioned), "The conditional batch must answer with one success envelope: " + textOf(conditioned));
+        final List<Map<String, Object>> ifResponses = responsesOf(conditioned);
+        assertEquals(201, statusOf(ifResponses.get(0)), "The 'not $missing' item must run.");
+        // FROST deletes answer 200 OK, not 204 No Content (Service.handleDeleteEntity).
+        assertEquals(200, statusOf(ifResponses.get(1)), "The '$4' item must run and delete the Thing: " + textOf(conditioned));
+        assertNull(ifResponses.get(1).get("body"), "A run delete answers 200 with an empty body; a skipped item would carry 'Skipped due to if.'");
+
+        // The if-conditions must have had real effect: the batch-created and
+        // re-deleted Thing must be gone.
+        final CallToolResult leftovers = callTool("frost_query", Map.of(
+                "entitySet", "Things",
+                "filter", "name eq 'MCP Conditional Thing'"));
+        assertFalse(isError(leftovers), "Querying for the conditional Thing must not error: " + textOf(leftovers));
+        assertEquals(0, countOf(leftovers), "The '$4' delete must have removed the Thing it created.");
+
+        // Cleanup, through MCP tools only: the batch-created Datastream,
+        // Thing and the deep-inserted Sensor and ObservedProperty.
+        deleteByName("Datastreams", "MCP Batch Datastream");
+        deleteByName("Things", "MCP Batch Thing");
+        deleteByName("Sensors", "MCP Batch Sensor");
+        deleteByName("ObservedProperties", "MCP Batch ObservedProperty");
     }
 
     @Test
@@ -396,6 +495,65 @@ public class McpSmokeTest extends AbstractTestClass {
 
     private CallToolResult callTool(String name, Map<String, Object> arguments) {
         return mcpClient.callTool(CallToolRequest.builder(name).arguments(arguments).build());
+    }
+
+    private static List<Map<String, Object>> responsesOf(CallToolResult result) {
+        final Object responses = structuredMap(result).get("responses");
+        assertTrue(responses instanceof List, "The batch result must carry a responses array.");
+        final List<Map<String, Object>> list = new ArrayList<>();
+        for (Object item : (List<?>) responses) {
+            assertTrue(item instanceof Map, "Each batch response item must be a JSON object.");
+            final Map<String, Object> map = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : ((Map<?, ?>) item).entrySet()) {
+                map.put(String.valueOf(entry.getKey()), entry.getValue());
+            }
+            list.add(map);
+        }
+        return list;
+    }
+
+    private static int statusOf(Map<String, Object> responseItem) {
+        final Object status = responseItem.get("status");
+        assertNotNull(status, "A batch response item must carry a status.");
+        return ((Number) status).intValue();
+    }
+
+    private static Object bodyOf(Map<String, Object> responseItem) {
+        final Object body = responseItem.get("body");
+        assertNotNull(body, "The batch response item must carry a body.");
+        return body;
+    }
+
+    private static Map<String, Object> objectBodyOf(Map<String, Object> responseItem) {
+        final Object body = bodyOf(responseItem);
+        assertTrue(body instanceof Map, "The batch response body must be a JSON object.");
+        final Map<String, Object> map = new LinkedHashMap<>();
+        for (Map.Entry<?, ?> entry : ((Map<?, ?>) body).entrySet()) {
+            map.put(String.valueOf(entry.getKey()), entry.getValue());
+        }
+        return map;
+    }
+
+    private void deleteByName(String entitySet, String name) {
+        CallToolResult found = callTool("frost_query", Map.of(
+                "entitySet", entitySet,
+                "filter", "name eq '" + name + "'",
+                "select", List.of("id")));
+        assertFalse(isError(found), "Querying " + entitySet + " must succeed: " + textOf(found));
+        final Object value = structuredMap(found).get("value");
+        if (value instanceof List<?> entities) {
+            for (Object entity : entities) {
+                final Object id = ((Map<?, ?>) entity).get("@iot.id");
+                CallToolResult deleted = callTool("frost_delete", Map.of("path", entitySet + "(" + id + ")"));
+                assertFalse(isError(deleted), "Deleting the " + entitySet + " must succeed: " + textOf(deleted));
+            }
+        }
+    }
+
+    private static int countOf(CallToolResult queryResult) {
+        final Object value = structuredMap(queryResult).get("value");
+        assertTrue(value instanceof List, "The query result must carry a value array.");
+        return ((List<?>) value).size();
     }
 
     private static boolean isError(CallToolResult result) {
