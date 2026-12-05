@@ -23,6 +23,7 @@ import de.fraunhofer.iosb.ilt.frostserver.mcp.subscription.NotificationSink;
 import de.fraunhofer.iosb.ilt.frostserver.mcp.subscription.SubscriptionRegistry;
 import de.fraunhofer.iosb.ilt.frostserver.mcp.tool.FrostTool;
 import de.fraunhofer.iosb.ilt.frostserver.mcp.tool.FrostToolHandler;
+import de.fraunhofer.iosb.ilt.frostserver.mcp.tool.ToolBatch;
 import de.fraunhofer.iosb.ilt.frostserver.mcp.tool.ToolCreate;
 import de.fraunhofer.iosb.ilt.frostserver.mcp.tool.ToolDelete;
 import de.fraunhofer.iosb.ilt.frostserver.mcp.tool.ToolGet;
@@ -37,6 +38,7 @@ import de.fraunhofer.iosb.ilt.frostserver.messagebus.MessageBusFactory;
 import de.fraunhofer.iosb.ilt.frostserver.persistence.PersistenceManager;
 import de.fraunhofer.iosb.ilt.frostserver.persistence.PersistenceManagerFactory;
 import de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.JooqPersistenceManager;
+import de.fraunhofer.iosb.ilt.frostserver.plugin.batchprocessing.PluginBatchProcessing;
 import de.fraunhofer.iosb.ilt.frostserver.settings.CoreSettings;
 import de.fraunhofer.iosb.ilt.frostserver.settings.McpSettings;
 import de.fraunhofer.iosb.ilt.frostserver.util.AuthProvider;
@@ -93,6 +95,7 @@ public class FrostMcpServer {
     private static final String INSTRUCTIONS = "Tools for the OGC SensorThings API. "
             + "Use frost_query for typed entity-set queries (results carry @iot.nextLink for paging) "
             + "and frost_get for arbitrary paths (deep paths, $value, index document). "
+            + "Use frost_batch to submit multiple requests in one call, with per-item statuses and optional atomicity groups. "
             + "Use frost_subscribe to get change notifications as MCP logging notifications (logger 'frost') and frost_unsubscribe to end them. "
             + "Structural details are available as frost://index and frost://model resources.";
 
@@ -262,10 +265,27 @@ public class FrostMcpServer {
                 toolSpec(handler, new ToolUpdate(handler)),
                 toolSpec(handler, new ToolReplace(handler)),
                 toolSpec(handler, new ToolDelete(handler)),
+                batchToolSpec(handler),
                 toolSpec(handler, new ToolSubscribe(handler, registry)),
                 toolSpec(handler, new ToolUnsubscribe(handler, registry)))
                 .filter(Objects::nonNull)
                 .toArray(McpServerFeatures.SyncToolSpecification[]::new);
+    }
+
+    /**
+     * The frost_batch tool registration, or null when the batch processing
+     * plugin is disabled — the tool maps the plugin's JSON $batch engine and
+     * cannot serve anything without it.
+     *
+     * @param handler the shared tool handler.
+     * @return the spec, or null when BatchProcessing is not enabled.
+     */
+    private McpServerFeatures.SyncToolSpecification batchToolSpec(FrostToolHandler handler) {
+        if (!handler.getCoreSettings().getPluginManager().isPluginEnabled(PluginBatchProcessing.class)) {
+            LOGGER.info("BatchProcessing plugin disabled; not registering the frost_batch tool.");
+            return null;
+        }
+        return toolSpec(handler, new ToolBatch(handler));
     }
 
     /**

@@ -52,6 +52,7 @@ class McpSettingsTest {
         assertEquals(30 * 60, settings.getKeepAliveIntervalSec());
         assertEquals(30 * 60, settings.getSessionSweepIntervalSec());
         assertEquals(16, settings.getMaxSubscriptionsPerSession());
+        assertEquals(100, settings.getMaxBatchRequests());
         assertFalse(settings.isRequireAuthenticated());
         assertTrue(settings.isToolAllowed("frost_get"));
         assertTrue(settings.isToolAllowed("frost_query"));
@@ -59,6 +60,7 @@ class McpSettingsTest {
         assertTrue(settings.isToolAllowed("frost_update"));
         assertTrue(settings.isToolAllowed("frost_replace"));
         assertTrue(settings.isToolAllowed("frost_delete"));
+        assertTrue(settings.isToolAllowed("frost_batch"));
         assertTrue(settings.isToolAllowed("frost_subscribe"));
         assertTrue(settings.isToolAllowed("frost_unsubscribe"));
         assertFalse(settings.isToolAllowed("frost_other"));

@@ -54,7 +54,9 @@ public class McpSettings implements ConfigDefaults {
     public static final String TAG_MAX_TOP = "maxTop";
     @DefaultValueInt(1024 * 1024)
     public static final String TAG_MAX_RESULT_SIZE = "maxResultSize";
-    @DefaultValue("get,query,create,update,replace,delete,subscribe,unsubscribe")
+    @DefaultValueInt(100)
+    public static final String TAG_MAX_BATCH_REQUESTS = "maxBatchRequests";
+    @DefaultValue("get,query,create,update,replace,delete,batch,subscribe,unsubscribe")
     public static final String TAG_ALLOW_TOOLS = "allowTools";
     @DefaultValueInt(16)
     public static final String TAG_MAX_SUBSCRIPTIONS_PER_SESSION = "maxSubscriptionsPerSession";
@@ -76,6 +78,7 @@ public class McpSettings implements ConfigDefaults {
     private String defaultVersionName;
     private int maxTop;
     private int maxResultSize;
+    private int maxBatchRequests;
     private Set<String> allowTools;
     private boolean requireAuthenticated;
     private List<String> endpoints = null;
@@ -98,6 +101,7 @@ public class McpSettings implements ConfigDefaults {
         defaultVersionName = customSettings.get(TAG_DEFAULT_VERSION, getClass());
         maxTop = customSettings.getInt(TAG_MAX_TOP, getClass());
         maxResultSize = customSettings.getInt(TAG_MAX_RESULT_SIZE, getClass());
+        maxBatchRequests = customSettings.getInt(TAG_MAX_BATCH_REQUESTS, getClass());
         requireAuthenticated = customSettings.getBoolean(TAG_REQUIRE_AUTHENTICATED, getClass());
         maxRequestSize = customSettings.getInt(TAG_MAX_REQUEST_SIZE, getClass());
         keepAliveIntervalSec = customSettings.getInt(TAG_KEEP_ALIVE_INTERVAL_SEC, getClass());
@@ -139,6 +143,17 @@ public class McpSettings implements ConfigDefaults {
 
     public int getMaxResultSize() {
         return maxResultSize;
+    }
+
+    /**
+     * The maximum number of items a single frost_batch call may carry
+     * (default 100). Larger batches are rejected with an invalid-params
+     * error before anything is executed.
+     *
+     * @return the maximum number of items per frost_batch call.
+     */
+    public int getMaxBatchRequests() {
+        return maxBatchRequests;
     }
 
     public Set<String> getAllowTools() {
