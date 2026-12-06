@@ -96,13 +96,13 @@ Operator | Description | Example
 
 ## Functions
 
-To make it easier to get the correct order of parameters in functions, remember that in general, functions can be be read as:
+Functions are called by their name, followed by the parameters in round brackets, separated by commas: `functionname(parameter1, parameter2)`.
+
+To make it easier to get the correct order of the parameters, functions can, in general, be read as if the function name was written between the parameters:
 
     parameter1 functionname parameter2
 
-For example:
-
-    name startswith 'room'.
+Note that this is only a mnemonic to remember the parameter order; it is not valid query syntax. For example, the query `startswith(name, 'room')` can be read as "name startswith 'room'", and returns true for all entities that have a name that starts with 'room'.
 
 
 ### String Functions
