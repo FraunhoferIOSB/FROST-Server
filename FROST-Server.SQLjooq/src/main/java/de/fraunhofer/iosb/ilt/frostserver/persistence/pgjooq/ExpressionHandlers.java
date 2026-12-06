@@ -21,8 +21,11 @@ import static de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.utils.QueryS
 
 import de.fraunhofer.iosb.ilt.frostserver.persistence.PersistenceManager;
 import de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.ExpressionHandlers.JooqExpHlpr.PathState;
+import de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.bindings.JsonValue;
+import de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.bindings.MomentBinding;
 import de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.bindings.PostGisGeometryBinding;
 import de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.fieldwrapper.ArrayConstandFieldWrapper;
+import de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.fieldwrapper.FieldListWrapper;
 import de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.fieldwrapper.FieldWrapper;
 import de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.fieldwrapper.JsonFieldFactory;
 import de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.fieldwrapper.NullWrapper;
@@ -30,6 +33,7 @@ import de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.fieldwrapper.Simple
 import de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.fieldwrapper.StaDateTimeWrapper;
 import de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.fieldwrapper.StaDurationWrapper;
 import de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.fieldwrapper.StaTimeIntervalWrapper;
+import de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.fieldwrapper.StringCastHelper;
 import de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.fieldwrapper.TimeFieldWrapper;
 import de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.tables.TableCollection;
 import de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.utils.PropertyFieldRegistry.PropertyFields;
@@ -57,6 +61,7 @@ import de.fraunhofer.iosb.ilt.frostserver.query.expression.constant.PolygonConst
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.constant.StringConstant;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.constant.TimeConstant;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.constant.TimeObjectConstant;
+import de.fraunhofer.iosb.ilt.frostserver.query.expression.constant.TypeConstant;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.Function;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.arithmetic.Add;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.arithmetic.Divide;
@@ -121,8 +126,11 @@ import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.Fin
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.Meets;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.Overlaps;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.Starts;
+import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.type.Cast;
 import java.sql.Timestamp;
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collection;
 import java.util.List;
 import java.util.TimeZone;
 import net.time4j.Moment;
@@ -132,6 +140,7 @@ import net.time4j.ZonalDateTime;
 import net.time4j.range.MomentInterval;
 import org.geolatte.geom.Geometry;
 import org.jooq.Condition;
+import org.jooq.DataType;
 import org.jooq.DatePart;
 import org.jooq.Field;
 import org.jooq.impl.DSL;
@@ -216,6 +225,7 @@ public class ExpressionHandlers {
             setHandlerOn(fr, Any.class, (Any exp, ExpressionHelper h) -> ImpOther.handle(exp, (JooqExpHlpr) h));
             setHandlerOn(fr, Before.class, (Before exp, ExpressionHelper h) -> ImpIntrvls.handle(exp, (JooqExpHlpr) h));
             setHandlerOn(fr, BooleanConstant.class, (exp, h) -> ImpConst.handle(exp));
+            setHandlerOn(fr, Cast.class, (Cast exp, ExpressionHelper h) -> ImpCast.handle(exp, (JooqExpHlpr) h));
             setHandlerOn(fr, Ceiling.class, (Ceiling exp, ExpressionHelper h) -> ImpMath.handle(exp, (JooqExpHlpr) h));
             setHandlerOn(fr, Concat.class, (Concat exp, ExpressionHelper h) -> ImpString.handle(exp, (JooqExpHlpr) h));
             setHandlerOn(fr, Date.class, (Date exp, ExpressionHelper h) -> ImpTime.handle(exp, (JooqExpHlpr) h));
@@ -363,6 +373,267 @@ public class ExpressionHandlers {
             return new SimpleFieldWrapper(DSL.inline(new java.sql.Time(instance.getTimeInMillis())));
         }
 
+    }
+
+    public static class ImpCast {
+
+        private ImpCast() {
+            // Not for instantiation.
+        }
+
+        public static FieldWrapper handle(Cast node, JooqExpHlpr h) {
+            final List<Expression<?>> params = node.getParameters();
+            final TypeConstant targetType = (TypeConstant) params.get(1);
+            final FieldWrapper source = h.handle(params.get(0));
+            return castWrapper(source, targetType);
+        }
+
+        private static FieldWrapper castWrapper(FieldWrapper source, TypeConstant targetType) {
+            if (source instanceof NullWrapper) {
+                // Casting null yields a typed null.
+                return new SimpleFieldWrapper(DSL.castNull(sqlDataTypeOf(targetType)));
+            }
+            if (source instanceof StaDurationWrapper durationWrapper) {
+                if (targetType.isDurationType()) {
+                    return durationWrapper;
+                }
+                if (targetType.isStringType()) {
+                    return new SimpleFieldWrapper(durationWrapper.getDuration());
+                }
+                return new SimpleFieldWrapper(DSL.castNull(sqlDataTypeOf(targetType)));
+            }
+            if (source instanceof StaDateTimeWrapper dateTimeWrapper) {
+                return castDateTime(dateTimeWrapper.getDateTime(), targetType);
+            }
+            if (source instanceof StaTimeIntervalWrapper timeIntervalWrapper) {
+                // Casting a time interval to a duration takes the difference.
+                if (targetType.isDurationType()) {
+                    return new StaDurationWrapper(timeIntervalWrapper.getEnd(), timeIntervalWrapper.getStart());
+                }
+                return new SimpleFieldWrapper(DSL.castNull(sqlDataTypeOf(targetType)));
+            }
+            if (source instanceof JsonFieldFactory.JsonFieldWrapper jsonWrapper) {
+                if (targetType.isStringType()) {
+                    return new SimpleFieldWrapper(jsonWrapper.getDefaultField());
+                }
+                if (targetType.isBooleanType()) {
+                    return new SimpleFieldWrapper(
+                            DSL.field("safe_cast_text_to_boolean(?)", Boolean.class, jsonWrapper.getDefaultField()));
+                }
+                if (targetType.isNumberType()) {
+                    return new SimpleFieldWrapper(DSL
+                            .field("safe_cast_text_to_numeric(?)", Double.class, jsonWrapper.getDefaultField())
+                            .cast(sqlDataTypeOf(targetType)));
+                }
+                if (targetType.isDateTimeType()) {
+                    return new StaDateTimeWrapper(
+                            DSL.field("safe_cast_text_to_timestamptz(?)", MomentBinding.dataType(), jsonWrapper.getDefaultField()));
+                }
+                if (targetType.isDurationType()) {
+                    return new StaDurationWrapper(
+                            DSL.field("safe_cast_text_to_interval(?)", String.class, jsonWrapper.getDefaultField()));
+                }
+                if (targetType.isDateType()) {
+                    return new SimpleFieldWrapper(
+                            DSL.field("safe_cast_text_to_date(?)", java.sql.Date.class, jsonWrapper.getDefaultField()));
+                }
+                if (targetType.isTimeType()) {
+                    return new SimpleFieldWrapper(
+                            DSL.field("safe_cast_text_to_time(?)", java.sql.Time.class, jsonWrapper.getDefaultField()));
+                }
+                return new SimpleFieldWrapper(DSL.castNull(sqlDataTypeOf(targetType)));
+            }
+            if (source instanceof FieldListWrapper listWrapper) {
+                return castListWrapper(listWrapper, targetType);
+            }
+            return castField(source.getDefaultField(), targetType);
+        }
+
+        private static FieldWrapper castListWrapper(FieldListWrapper listWrapper, TypeConstant targetType) {
+            // The text rendering of the union, or null if there are no sub-fields.
+            final Field<String> asText = unionAsText(listWrapper);
+            if (asText == null) {
+                return new SimpleFieldWrapper(DSL.castNull(sqlDataTypeOf(targetType)));
+            }
+            // Only one sub-field of the union is ever non-null, so the coalesced
+            // text is exactly the text rendering of the value. Casts then work on
+            // the text, so they also accept values stored in another type, such
+            // as a number stored as a string.
+            if (targetType.isStringType()) {
+                return new SimpleFieldWrapper(asText);
+            }
+            if (targetType.isBooleanType()) {
+                return new SimpleFieldWrapper(DSL.field("safe_cast_text_to_boolean(?)", Boolean.class, asText));
+            }
+            if (targetType.isNumberType()) {
+                return new SimpleFieldWrapper(
+                        DSL.field("safe_cast_text_to_numeric(?)", Double.class, asText).cast(sqlDataTypeOf(targetType)));
+            }
+            if (targetType.isDateTimeType()) {
+                return new StaDateTimeWrapper(DSL.field("safe_cast_text_to_timestamptz(?)", MomentBinding.dataType(), asText));
+            }
+            if (targetType.isDurationType()) {
+                return new StaDurationWrapper(DSL.field("safe_cast_text_to_interval(?)", String.class, asText));
+            }
+            if (targetType.isDateType()) {
+                return new SimpleFieldWrapper(DSL.field("safe_cast_text_to_date(?)", java.sql.Date.class, asText));
+            }
+            if (targetType.isTimeType()) {
+                return new SimpleFieldWrapper(DSL.field("safe_cast_text_to_time(?)", java.sql.Time.class, asText));
+            }
+            return new SimpleFieldWrapper(DSL.castNull(sqlDataTypeOf(targetType)));
+        }
+
+        /**
+         * Renders all the sub-fields of the given wrapper to text, and coalesces
+         * them. Since tags like Observation.result only ever fill a single
+         * column, the coalesce returns exactly the text rendering of the
+         * filled column.
+         */
+        private static Field<String> unionAsText(FieldListWrapper listWrapper) {
+            final Collection<Field> fields = listWrapper.getExpressions().values();
+            if (fields.isEmpty()) {
+                return null;
+            }
+            final List<Field<String>> textFields = new ArrayList<>(fields.size());
+            for (Field subField : fields) {
+                final Class subType = subField.getType();
+                if (String.class.isAssignableFrom(subType)) {
+                    textFields.add((Field<String>) subField);
+                } else if (JsonValue.class.isAssignableFrom(subType)) {
+                    textFields.add(DSL.field("?::text", String.class, subField));
+                } else {
+                    textFields.add(subField.cast(String.class));
+                }
+            }
+            if (textFields.size() == 1) {
+                return textFields.get(0);
+            }
+            final Field<?>[] rest = textFields.subList(1, textFields.size()).toArray(new Field<?>[0]);
+            return DSL.coalesce(textFields.get(0), rest);
+        }
+
+        private static FieldWrapper castField(Field<?> field, TypeConstant targetType) {
+            final Class<?> fieldType = field.getType();
+            if (String.class.isAssignableFrom(fieldType)) {
+                return castTextField(field, targetType);
+            }
+            if (Moment.class.isAssignableFrom(fieldType) || java.sql.Timestamp.class.isAssignableFrom(fieldType)) {
+                return castDateTime(field, targetType);
+            }
+            if (JsonValue.class.isAssignableFrom(fieldType)) {
+                return castTextField(DSL.field("?::text", String.class, field), targetType);
+            }
+            if (Number.class.isAssignableFrom(fieldType)) {
+                if (targetType.isStringType()) {
+                    return new SimpleFieldWrapper(field.cast(String.class));
+                }
+                if (targetType.isNumberType()) {
+                    return new SimpleFieldWrapper(field.cast(sqlDataTypeOf(targetType)));
+                }
+            }
+            if (Boolean.class.isAssignableFrom(fieldType)) {
+                if (targetType.isStringType()) {
+                    return new SimpleFieldWrapper(field.cast(String.class));
+                }
+                if (targetType.isBooleanType()) {
+                    return new SimpleFieldWrapper(field);
+                }
+            }
+            return new SimpleFieldWrapper(DSL.castNull(sqlDataTypeOf(targetType)));
+        }
+
+        private static FieldWrapper castDateTime(Field<?> timeField, TypeConstant targetType) {
+            if (targetType.isDateTimeType()) {
+                return new StaDateTimeWrapper((Field<Moment>) timeField);
+            }
+            if (targetType.isStringType()) {
+                return new SimpleFieldWrapper(timeField.cast(String.class));
+            }
+            if (targetType.isDateType()) {
+                return new SimpleFieldWrapper(timeField.cast(SQLDataType.DATE));
+            }
+            if (targetType.isTimeType()) {
+                return new SimpleFieldWrapper(timeField.cast(SQLDataType.TIME));
+            }
+            return new SimpleFieldWrapper(DSL.castNull(sqlDataTypeOf(targetType)));
+        }
+
+        /**
+         * Cast a text or json field to the given type, using the PG safe
+         * cast functions.
+         */
+        private static FieldWrapper castTextField(Field<?> field, TypeConstant targetType) {
+            if (targetType.isStringType()) {
+                return new SimpleFieldWrapper(StringCastHelper.build(field));
+            }
+            if (targetType.isNumberType()) {
+                Field<Double> numeric = DSL.field("safe_cast_text_to_numeric(?)", Double.class, field);
+                return new SimpleFieldWrapper(numeric.cast(sqlDataTypeOf(targetType)));
+            }
+            if (targetType.isBooleanType()) {
+                return new SimpleFieldWrapper(DSL.field("safe_cast_text_to_boolean(?)", Boolean.class, field));
+            }
+            if (targetType.isDateTimeType()) {
+                return new StaDateTimeWrapper(DSL.field("safe_cast_text_to_timestamptz(?)", MomentBinding.dataType(), field));
+            }
+            if (targetType.isDurationType()) {
+                return new StaDurationWrapper(DSL.field("safe_cast_text_to_interval(?)", String.class, field));
+            }
+            if (targetType.isDateType()) {
+                return new SimpleFieldWrapper(DSL.field("safe_cast_text_to_date(?)", java.sql.Date.class, field));
+            }
+            if (targetType.isTimeType()) {
+                return new SimpleFieldWrapper(DSL.field("safe_cast_text_to_time(?)", java.sql.Time.class, field));
+            }
+            return new SimpleFieldWrapper(DSL.castNull(sqlDataTypeOf(targetType)));
+        }
+
+        /**
+         * The jOOQ DataType matching the given Edm type.
+         */
+        private static DataType<?> sqlDataTypeOf(TypeConstant targetType) {
+            if (targetType.isStringType()) {
+                return SQLDataType.VARCHAR;
+            }
+            if (targetType.isBooleanType()) {
+                return SQLDataType.BOOLEAN;
+            }
+            if (targetType.isDateType()) {
+                return SQLDataType.DATE;
+            }
+            if (targetType.isTimeType()) {
+                return SQLDataType.TIME;
+            }
+            if (targetType.isDateTimeType()) {
+                return SQLDataType.TIMESTAMPWITHTIMEZONE;
+            }
+            if (targetType.isDurationType()) {
+                return SQLDataType.INTERVAL;
+            }
+            switch (targetType.getValue()) {
+                case "Edm.Byte":
+                case "Edm.SByte":
+                case "Edm.Int16":
+                    return SQLDataType.SMALLINT;
+
+                case "Edm.Int32":
+                    return SQLDataType.INTEGER;
+
+                case "Edm.Int64":
+                    return SQLDataType.BIGINT;
+
+                case "Edm.Single":
+                    return SQLDataType.REAL;
+
+                case "Edm.Double":
+                    return SQLDataType.DOUBLE;
+
+                case "Edm.Decimal":
+                default:
+                    return SQLDataType.NUMERIC;
+            }
+        }
     }
 
     public static class ImpCmpOps {

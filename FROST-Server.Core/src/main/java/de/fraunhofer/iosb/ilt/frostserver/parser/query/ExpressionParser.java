@@ -34,8 +34,10 @@ import de.fraunhofer.iosb.ilt.frostserver.query.expression.constant.IntervalCons
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.constant.NullConstant;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.constant.StringConstant;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.constant.TimeConstant;
+import de.fraunhofer.iosb.ilt.frostserver.query.expression.constant.TypeConstant;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.Function;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.logical.Any;
+import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.type.Cast;
 import de.fraunhofer.iosb.ilt.frostserver.util.StringHelper;
 import de.fraunhofer.iosb.ilt.frostserver.util.queryparser.Node;
 import de.fraunhofer.iosb.ilt.frostserver.util.queryparser.Node.Visitor;
@@ -116,6 +118,13 @@ public class ExpressionParser extends Visitor {
 
     public void visit(P_PlainPath node) {
         PropertyPlaceholder property = queryParser.handle(node);
+        if (currentExpression instanceof Cast cast
+                && cast.isExpectingTypeName()
+                && property.getSubPath().isEmpty()
+                && TypeConstant.isTypeName(property.getName())) {
+            cast.addParameter(TypeConstant.parse(property.getName()));
+            return;
+        }
         Path path = fr.newPath(property);
         final Node lastChild = node.getLastChild();
         if (lastChild instanceof P_Any pAny) {

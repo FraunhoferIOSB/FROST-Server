@@ -215,3 +215,17 @@ v1.1/Things?$filter=Datastreams/any(d: d/Observations/any(o: o/phenomenonTime ge
 ```
 
 
+
+### Type Conversion Functions
+
+The `cast(value, typeName)` function converts the value of the first parameter to the given type. A failed conversion, or a null value, results in null. Supported type names are: `Edm.Boolean`, `Edm.Byte`, `Edm.SByte`, `Edm.Int16`, `Edm.Int32`, `Edm.Int64`, `Edm.Single`, `Edm.Double`, `Edm.Decimal`, `Edm.String`, `Edm.Date`, `Edm.TimeOfDay`, `Edm.DateTimeOffset` and `Edm.Duration`. In SensorThings API 2.0 servers the function is advertised in the `serverSettings.functions` list of the index document.
+
+| Function | Description &amp; Example |
+| --- | --- |
+| `cast(value, typeName)` <br/> type | Returns the value converted to the given type, or null if the value can not be converted. <br/> `cast(result, Edm.String) eq '7.3'` |
+
+
+For example, all Observations with a result that is a number, or a string containing a number, greater than the threshold stored in the properties of the Thing of the Datastream:
+```
+v2.0/Observations?$filter=cast(result, Edm.Double) gt cast(Datastream/Thing/properties/threshold, Edm.Double)
+```

@@ -89,3 +89,68 @@ BEGIN
     RETURN rows;
 END
 $func$;
+
+
+-- ---------------------------------------
+-- Safe cast functions from text to various types.
+-- These return NULL when the text can not be cast.
+-- Used by the "cast" filter function.
+-- ---------------------------------------
+CREATE OR REPLACE FUNCTION safe_cast_text_to_numeric(v_input text)
+RETURNS DOUBLE PRECISION AS $$
+BEGIN
+    RETURN v_input::DOUBLE PRECISION;
+EXCEPTION WHEN OTHERS THEN
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql IMMUTABLE;
+
+
+CREATE OR REPLACE FUNCTION safe_cast_text_to_boolean(v_input text)
+RETURNS BOOLEAN AS $$
+BEGIN
+    RETURN v_input::BOOLEAN;
+EXCEPTION WHEN OTHERS THEN
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql IMMUTABLE;
+
+
+CREATE OR REPLACE FUNCTION safe_cast_text_to_timestamptz(v_input text)
+RETURNS TIMESTAMPTZ AS $$
+BEGIN
+    RETURN v_input::TIMESTAMPTZ;
+EXCEPTION WHEN OTHERS THEN
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql IMMUTABLE;
+
+
+CREATE OR REPLACE FUNCTION safe_cast_text_to_date(v_input text)
+RETURNS DATE AS $$
+BEGIN
+    RETURN v_input::DATE;
+EXCEPTION WHEN OTHERS THEN
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql IMMUTABLE;
+
+
+CREATE OR REPLACE FUNCTION safe_cast_text_to_time(v_input text)
+RETURNS TIME AS $$
+BEGIN
+    RETURN v_input::TIME;
+EXCEPTION WHEN OTHERS THEN
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql IMMUTABLE;
+
+
+CREATE OR REPLACE FUNCTION safe_cast_text_to_interval(v_input text)
+RETURNS TEXT AS $$
+BEGIN
+    RETURN (v_input::INTERVAL)::TEXT;
+EXCEPTION WHEN OTHERS THEN
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql IMMUTABLE;

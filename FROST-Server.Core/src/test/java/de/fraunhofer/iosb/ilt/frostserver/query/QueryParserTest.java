@@ -35,15 +35,20 @@ import de.fraunhofer.iosb.ilt.frostserver.property.EntityPropertyCustomSelect;
 import de.fraunhofer.iosb.ilt.frostserver.property.NavigationPropertyCustom;
 import de.fraunhofer.iosb.ilt.frostserver.property.PropertyReference;
 import de.fraunhofer.iosb.ilt.frostserver.property.StandardProperties;
+import de.fraunhofer.iosb.ilt.frostserver.query.expression.Expression;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.Path;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.constant.BooleanConstant;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.constant.ConstantList;
+import de.fraunhofer.iosb.ilt.frostserver.query.expression.constant.DateConstant;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.constant.DateTimeConstant;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.constant.DoubleConstant;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.constant.DurationConstant;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.constant.IntegerConstant;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.constant.IntervalConstant;
+import de.fraunhofer.iosb.ilt.frostserver.query.expression.constant.NullConstant;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.constant.StringConstant;
+import de.fraunhofer.iosb.ilt.frostserver.query.expression.constant.TimeConstant;
+import de.fraunhofer.iosb.ilt.frostserver.query.expression.constant.TypeConstant;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.arithmetic.Add;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.arithmetic.Divide;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.arithmetic.Modulo;
@@ -61,6 +66,7 @@ import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.logical.Any;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.math.Round;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.string.SubstringOf;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.Overlaps;
+import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.type.Cast;
 import de.fraunhofer.iosb.ilt.frostserver.request.ServiceContext;
 import de.fraunhofer.iosb.ilt.frostserver.request.Version;
 import de.fraunhofer.iosb.ilt.frostserver.settings.ConfigUtils;
@@ -1050,5 +1056,158 @@ class QueryParserTest {
         expResult.setId("../../Rooms(1)");
         assertEquals(expResult, result);
 
+    }
+
+    @Test
+    void testFilterCast() {
+        // The type name must be parsed as a TypeConstant, not a path.
+        String query = "$filter=cast(value, Edm.Double) gt 5";
+        Query expResult = new Query(context, path);
+        expResult.setFilter(new GreaterThan(
+                new Cast(new Path(testModel.epValue), new TypeConstant("Edm.Double")),
+                new IntegerConstant(5)));
+        Query result = QueryParser.parseQuery(query, context, path);
+        result.validate(testModel.etRoom);
+        assertEquals(expResult, result);
+
+        // The type name is matched case-insensitively.
+        query = "$filter=cast(value, edm.double) gt 5";
+        result = QueryParser.parseQuery(query, context, path);
+        result.validate(testModel.etRoom);
+        assertEquals(expResult, result);
+
+        // Nested casts work as well.
+        query = "$filter=cast(cast(value, Edm.String), Edm.Decimal) gt 5";
+        expResult = new Query(context, path);
+        expResult.setFilter(new GreaterThan(
+                new Cast(
+                        new Cast(new Path(testModel.epValue), new TypeConstant("Edm.String")),
+                        new TypeConstant("Edm.Decimal")),
+                new IntegerConstant(5)));
+        result = QueryParser.parseQuery(query, context, path);
+        result.validate(testModel.etRoom);
+        assertEquals(expResult, result);
+    }
+
+    @Test
+    void testFilterCastToUrl() {
+        String query = "$filter=cast(value, Edm.Double) gt 5";
+        Query result = QueryParser.parseQuery(query, context, path);
+        result.validate(testModel.etRoom);
+        final Expression filter = result.getFilter();
+        assertTrue(filter instanceof GreaterThan);
+        final Expression castExp = ((GreaterThan) filter).getParameters().get(0);
+        assertTrue(castExp instanceof Cast);
+        assertEquals("cast(value,Edm.Double)", castExp.toUrl());
+    }
+
+    @Test
+    void testFilterCastInvalidType() {
+        // Edm.Geometry is not a castable type: the second parameter stays a
+        // path, and validation gives a clear error message.
+        String query = "$filter=cast(value, Edm.Geometry) gt 5";
+        final Query result = QueryParser.parseQuery(query, context, path);
+        assertThrows(IllegalArgumentException.class, () -> result.validate(testModel.etRoom));
+
+        // A real property is not a valid type name either.
+        query = "$filter=cast(value, value) gt 5";
+        final Query result2 = QueryParser.parseQuery(query, context, path);
+        assertThrows(IllegalArgumentException.class, () -> result2.validate(testModel.etRoom));
+
+        // Neither is a longer path.
+        query = "$filter=cast(value, House/Edm.Double) gt 5";
+        final Query result3 = QueryParser.parseQuery(query, context, path);
+        assertThrows(IllegalArgumentException.class, () -> result3.validate(testModel.etRoom));
+    }
+
+    @Test
+    void testFilterCastWrongParameterCount() {
+        String query = "$filter=cast(value) gt 5";
+        final Query result = QueryParser.parseQuery(query, context, path);
+        assertThrows(IllegalArgumentException.class, () -> result.validate(testModel.etRoom));
+
+        query = "$filter=cast(value, Edm.Double, 5) gt 5";
+        final Query result2 = QueryParser.parseQuery(query, context, path);
+        assertThrows(IllegalArgumentException.class, () -> result2.validate(testModel.etRoom));
+
+        query = "$filter=cast() gt 5";
+        final Query result3 = QueryParser.parseQuery(query, context, path);
+        assertThrows(IllegalArgumentException.class, () -> result3.validate(testModel.etRoom));
+    }
+
+    @Test
+    void testCastCompress() {
+        Expression result = new Cast(new StringConstant("3.14"), new TypeConstant("Edm.Decimal")).compress();
+        assertEquals(new DoubleConstant(3.14), result);
+
+        result = new Cast(new StringConstant("3"), new TypeConstant("Edm.Int32")).compress();
+        assertEquals(new IntegerConstant(3), result);
+
+        // An inconvertible string cast to an integer type yields null.
+        result = new Cast(new StringConstant("3.14"), new TypeConstant("Edm.Int32")).compress();
+        assertEquals(new NullConstant(), result);
+
+        result = new Cast(new StringConstant("abc"), new TypeConstant("Edm.Decimal")).compress();
+        assertEquals(new NullConstant(), result);
+
+        result = new Cast(new StringConstant("true"), new TypeConstant("Edm.Boolean")).compress();
+        assertEquals(new BooleanConstant(true), result);
+
+        result = new Cast(new StringConstant("TRUE"), new TypeConstant("Edm.Boolean")).compress();
+        assertEquals(new BooleanConstant(true), result);
+
+        result = new Cast(new StringConstant("Yes"), new TypeConstant("Edm.Boolean")).compress();
+        assertEquals(new NullConstant(), result);
+
+        result = new Cast(new DoubleConstant(3.14), new TypeConstant("Edm.String")).compress();
+        assertEquals(new StringConstant("3.14"), result);
+
+        result = new Cast(new DoubleConstant(3.7), new TypeConstant("Edm.Int32")).compress();
+        assertEquals(new IntegerConstant(3), result);
+
+        result = new Cast(new IntegerConstant(3), new TypeConstant("Edm.String")).compress();
+        assertEquals(new StringConstant("3"), result);
+
+        result = new Cast(new BooleanConstant(true), new TypeConstant("Edm.String")).compress();
+        assertEquals(new StringConstant("true"), result);
+
+        // Casting null yields null, whatever the target type.
+        result = new Cast(new NullConstant(), new TypeConstant("Edm.String")).compress();
+        assertEquals(new NullConstant(), result);
+
+        // Unsupported conversions yield null.
+        result = new Cast(new BooleanConstant(true), new TypeConstant("Edm.Decimal")).compress();
+        assertEquals(new NullConstant(), result);
+
+        result = new Cast(new IntegerConstant(3), new TypeConstant("Edm.Boolean")).compress();
+        assertEquals(new NullConstant(), result);
+
+        result = new Cast(new StringConstant("2020-06-06"), new TypeConstant("Edm.Date")).compress();
+        assertEquals(new DateConstant("2020-06-06"), result);
+
+        result = new Cast(new StringConstant("2020-13-06"), new TypeConstant("Edm.Date")).compress();
+        assertEquals(new NullConstant(), result);
+
+        result = new Cast(new StringConstant("12:30:00"), new TypeConstant("Edm.TimeOfDay")).compress();
+        assertEquals(TimeConstant.parse("12:30:00"), result);
+
+        result = new Cast(new StringConstant("25:30:00"), new TypeConstant("Edm.TimeOfDay")).compress();
+        assertEquals(new NullConstant(), result);
+
+        result = new Cast(new StringConstant("2020-06-06T10:00:00Z"), new TypeConstant("Edm.DateTimeOffset")).compress();
+        assertEquals(DateTimeConstant.parse("2020-06-06T10:00:00Z"), result);
+
+        result = new Cast(new StringConstant("2020-06-06"), new TypeConstant("Edm.DateTimeOffset")).compress();
+        assertEquals(new NullConstant(), result);
+
+        result = new Cast(new StringConstant("P1D"), new TypeConstant("Edm.Duration")).compress();
+        assertEquals(DurationConstant.parse("P1D"), result);
+
+        result = new Cast(new StringConstant("one"), new TypeConstant("Edm.Duration")).compress();
+        assertEquals(new NullConstant(), result);
+
+        // A cast with a non-constant parameter is not folded.
+        result = new Cast(new Path(testModel.epValue), new TypeConstant("Edm.Decimal")).compress();
+        assertTrue(result instanceof Cast);
     }
 }

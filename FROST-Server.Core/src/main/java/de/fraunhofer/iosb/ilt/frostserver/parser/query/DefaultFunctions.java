@@ -34,6 +34,7 @@ import de.fraunhofer.iosb.ilt.frostserver.query.expression.constant.PolygonConst
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.constant.StringConstant;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.constant.TimeConstant;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.constant.TimeObjectConstant;
+import de.fraunhofer.iosb.ilt.frostserver.query.expression.constant.TypeConstant;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.arithmetic.Add;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.arithmetic.Divide;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.arithmetic.Modulo;
@@ -96,6 +97,7 @@ import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.Fin
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.Meets;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.Overlaps;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.Starts;
+import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.type.Cast;
 
 /**
  * Class that initialises the default functions.
@@ -123,6 +125,7 @@ public class DefaultFunctions {
         fr.registerExpression(new StringConstant());
         fr.registerExpression(new TimeConstant());
         fr.registerExpression(new TimeObjectConstant());
+        fr.registerExpression(new TypeConstant());
         // Logic
         fr.registerExpression(new Not());
         fr.registerExpression(new And());
@@ -194,6 +197,7 @@ public class DefaultFunctions {
         fr.registerExpression(new Path());
         fr.registerExpression(new Any());
         fr.registerExpression(new PrincipalName());
+        fr.registerExpression(new Cast());
     }
 
 }

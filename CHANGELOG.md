@@ -11,6 +11,9 @@
   parsing that document strictly may need an update to tolerate them.
 * Added configurable limit to allowed length of Authorization header for Basic auth.
 * Added option to enable/disable MQTT Request/Reponse functionality.
+* Added the cast(value, typeName) filter function, as defined in the SensorThings API 2.0.
+  Conversions that fail result in null. The function is announced in the
+  serverSettings.functions list of the SensorThings API 2.0 index document.
 * [ModelOM] Added time attribute to MonitoringProgram and MonitoringActivity.
 * [ModelOM] Added LinkingTime EntityType between Thing and Network.
 * Introduced [entityType][create/update/delete] roles for the fine-grained auth system.
