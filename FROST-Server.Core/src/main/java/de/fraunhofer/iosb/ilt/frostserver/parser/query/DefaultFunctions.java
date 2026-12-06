@@ -94,6 +94,7 @@ import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.Aft
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.Before;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.During;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.Finishes;
+import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.Interval;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.Meets;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.Overlaps;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.Starts;
@@ -172,6 +173,7 @@ public class DefaultFunctions {
         fr.registerExpression(new Now());
         fr.registerExpression(new MinDateTime());
         fr.registerExpression(new MaxDateTime());
+        fr.registerExpression(new Interval());
         // Allen's interval algebra
         fr.registerExpression(new Before());
         fr.registerExpression(new After());

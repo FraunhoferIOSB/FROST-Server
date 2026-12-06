@@ -18,6 +18,7 @@
 package de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq;
 
 import static de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.utils.QueryState.ALIAS_ROOT;
+import static de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.utils.Utils.INTERVAL_PARAM;
 
 import de.fraunhofer.iosb.ilt.frostserver.persistence.PersistenceManager;
 import de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.ExpressionHandlers.JooqExpHlpr.PathState;
@@ -123,6 +124,7 @@ import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.Aft
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.Before;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.During;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.Finishes;
+import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.Interval;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.Meets;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.Overlaps;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.Starts;
@@ -250,6 +252,7 @@ public class ExpressionHandlers {
             setHandlerOn(fr, In.class, (In exp, ExpressionHelper h) -> ImpCmpOps.handle(exp, (JooqExpHlpr) h));
             setHandlerOn(fr, IndexOf.class, (IndexOf exp, ExpressionHelper h) -> ImpString.handle(exp, (JooqExpHlpr) h));
             setHandlerOn(fr, IntegerConstant.class, (exp, h) -> ImpConst.handle(exp));
+            setHandlerOn(fr, Interval.class, (Interval exp, ExpressionHelper h) -> ImpInterval.handle(exp, (JooqExpHlpr) h));
             setHandlerOn(fr, IntervalConstant.class, (exp, h) -> ImpConst.handle(exp));
             setHandlerOn(fr, Length.class, (Length exp, ExpressionHelper h) -> ImpString.handle(exp, (JooqExpHlpr) h));
             setHandlerOn(fr, LessEqual.class, (LessEqual exp, ExpressionHelper h) -> ImpCmpOps.handle(exp, (JooqExpHlpr) h));
@@ -633,6 +636,57 @@ public class ExpressionHandlers {
                 default:
                     return SQLDataType.NUMERIC;
             }
+        }
+    }
+
+    public static class ImpInterval {
+
+        private ImpInterval() {
+            // Not for instantiation.
+        }
+
+        public static FieldWrapper handle(Interval node, JooqExpHlpr h) {
+            final List<Expression<?>> params = node.getParameters();
+            final FieldWrapper startWrapper = h.handle(params.get(0));
+            final FieldWrapper endWrapper = h.handle(params.get(1));
+            final Field<Moment> start = intervalTime(startWrapper, "first");
+            final Field<Moment> end = intervalEnd(endWrapper, start);
+            return new StaTimeIntervalWrapper(start, end);
+        }
+
+        private static Field<Moment> intervalTime(FieldWrapper source, String param) {
+            if (source instanceof StaDurationWrapper) {
+                throw intervalTypeProblem(source, param);
+            }
+            if (source instanceof TimeFieldWrapper timeFieldWrapper) {
+                return timeFieldWrapper.getDateTime();
+            }
+            if (source instanceof JsonFieldFactory.JsonFieldWrapper jsonWrapper) {
+                return DSL.field("safe_cast_text_to_timestamptz(?)", MomentBinding.dataType(), jsonWrapper.getDefaultField());
+            }
+            if (source instanceof NullWrapper) {
+                return DSL.castNull(MomentBinding.dataType());
+            }
+            throw intervalTypeProblem(source, param);
+        }
+
+        private static Field<Moment> intervalEnd(FieldWrapper source, Field<Moment> start) {
+            if (source instanceof StaDurationWrapper durationWrapper) {
+                return DSL.field("(? + " + INTERVAL_PARAM + ")", MomentBinding.dataType(), start, durationWrapper.getDuration());
+            }
+            if (source instanceof StaTimeIntervalWrapper timeIntervalWrapper) {
+                return timeIntervalWrapper.getEnd();
+            }
+            return intervalTime(source, "second");
+        }
+
+        private static IllegalArgumentException intervalTypeProblem(FieldWrapper source, String param) {
+            String message = "interval requires a time as " + param + " parameter";
+            if ("first".equals(param)) {
+                message = message + " and a time or duration as second parameter";
+            }
+            message = message + ", for example interval(phenomenonTime, duration'PT1H'), not a " + source.getClass().getSimpleName();
+            return new IllegalArgumentException(message);
         }
     }
 

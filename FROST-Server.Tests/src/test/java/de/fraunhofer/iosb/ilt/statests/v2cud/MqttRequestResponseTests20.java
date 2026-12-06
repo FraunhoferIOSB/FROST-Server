@@ -351,7 +351,7 @@ public class MqttRequestResponseTests20 extends AbstractTestClass {
         Assertions.assertNotNull(serverSettingsNode, "serverSettings are missing.");
         JsonNode functionsNode = serverSettingsNode.get("functions");
         Assertions.assertTrue(functionsNode.isArray(), "serverSettings/functions is not an array.");
-        Assertions.assertEquals(49, functionsNode.asArray().size(), "Unexpected number of functions found.");
+        Assertions.assertEquals(50, functionsNode.asArray().size(), "Unexpected number of functions found.");
         return true;
     }
 

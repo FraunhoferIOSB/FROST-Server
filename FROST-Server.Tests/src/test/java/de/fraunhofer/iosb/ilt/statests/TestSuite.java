@@ -86,6 +86,7 @@ import de.fraunhofer.iosb.ilt.statests.util.HTTPMethods;
 import de.fraunhofer.iosb.ilt.statests.v2cud.CastTests20;
 import de.fraunhofer.iosb.ilt.statests.v2cud.DateTimeTests20;
 import de.fraunhofer.iosb.ilt.statests.v2cud.GeoTests20;
+import de.fraunhofer.iosb.ilt.statests.v2cud.IntervalTests20;
 import de.fraunhofer.iosb.ilt.statests.v2cud.JsonArrayTests20;
 import de.fraunhofer.iosb.ilt.statests.v2cud.MqttCoreTests20;
 import de.fraunhofer.iosb.ilt.statests.v2cud.MqttRequestResponseTests20;
@@ -171,6 +172,7 @@ import org.slf4j.LoggerFactory;
     MqttRequestResponseTests20.class,
     JsonArrayTests20.class,
     CastTests20.class,
+    IntervalTests20.class,
     SuiteFinaliser2.class
 })
 @Suite
@@ -259,12 +261,12 @@ class TestSuite {
             final int countSets = HTTPMethods.getSetCount();
 
             HTTPMethods.resetStats();
-            Assertions.assertEquals(216, countDelete, "Unexpected number of DELETE calls.");
-            Assertions.assertEquals(1211, countGet, "Unexpected number of GET calls.");
+            Assertions.assertEquals(220, countDelete, "Unexpected number of DELETE calls.");
+            Assertions.assertEquals(1242, countGet, "Unexpected number of GET calls.");
             Assertions.assertEquals(34, countPatch, "Unexpected number of PATCH calls.");
-            Assertions.assertEquals(296, countPost, "Unexpected number of POST calls.");
+            Assertions.assertEquals(306, countPost, "Unexpected number of POST calls.");
             Assertions.assertEquals(48, countPut, "Unexpected number of PUT calls.");
-            Assertions.assertEquals(7, countSets, "Unexpected number of call sets.");
+            Assertions.assertEquals(8, countSets, "Unexpected number of call sets.");
         }
     }
 

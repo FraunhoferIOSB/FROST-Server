@@ -14,6 +14,10 @@
 * Added the cast(value, typeName) filter function, as defined in the SensorThings API 2.0.
   Conversions that fail result in null. The function is announced in the
   serverSettings.functions list of the SensorThings API 2.0 index document.
+* Added the interval(start, end or duration) filter function, as defined in the SensorThings
+  API 2.0. It creates a time interval, for use in temporal operations such as during.
+  The function is announced in the serverSettings.functions list of the SensorThings API 2.0
+  index document.
 * [ModelOM] Added time attribute to MonitoringProgram and MonitoringActivity.
 * [ModelOM] Added LinkingTime EntityType between Thing and Network.
 * Introduced [entityType][create/update/delete] roles for the fine-grained auth system.

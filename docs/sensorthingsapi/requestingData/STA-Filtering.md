@@ -192,6 +192,14 @@ Function | Description &amp; Example
 `second(t1)` <br/> int | Returns the second part of time t1 <br/> `second(phenomenonTime) eq 59`
 `fractionalseconds(t1)` <br/> double | Returns the millisecond part of time t1 <br/> `fractionalseconds(phenomenonTime) eq 0`
 `totaloffsetminutes(t1)` <br/> int | Returns the offset part of time t1 <br/> `totaloffsetminutes(phenomenonTime) eq 60`
+`interval(t1, t2 or d)` <br/> timeinterval | Returns a time interval that starts at time t1, and ends either at end time t2, or at duration d after t1 <br/> `during(phenomenonTime, interval(properties/referenceTime, duration'PT1H'))`
+
+The `interval(t1, t2 or d)` function creates a time interval. The first parameter is the start time of the interval. The second parameter is either the end time of the interval, or a duration, in which case the interval ends at the start time plus the duration. The time interval can be used in temporal operations, such as `during`. In SensorThings API 2.0 servers the function is advertised in the `serverSettings.functions` list of the index document.
+
+For example, all Observations of the last hour, relative to a reference time stored in the properties of the Observation:
+```
+v2.0/Observations?$filter=during(phenomenonTime, interval(properties/referenceTime, duration'PT1H'))
+```
 
 ### Grouping Functions
 

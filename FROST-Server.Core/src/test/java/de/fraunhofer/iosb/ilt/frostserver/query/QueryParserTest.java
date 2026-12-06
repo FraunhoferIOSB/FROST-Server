@@ -65,6 +65,8 @@ import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.logical.And;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.logical.Any;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.math.Round;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.string.SubstringOf;
+import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.During;
+import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.Interval;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.temporal.Overlaps;
 import de.fraunhofer.iosb.ilt.frostserver.query.expression.function.type.Cast;
 import de.fraunhofer.iosb.ilt.frostserver.request.ServiceContext;
@@ -1209,5 +1211,88 @@ class QueryParserTest {
         // A cast with a non-constant parameter is not folded.
         result = new Cast(new Path(testModel.epValue), new TypeConstant("Edm.Decimal")).compress();
         assertTrue(result instanceof Cast);
+    }
+
+    @Test
+    void testFilterInterval() {
+        // interval(start, end)
+        String query = "$filter=during(time, interval(2010-06-01T00:00:00Z, 2010-07-01T00:00:00Z))";
+        Query expResult = new Query(context, path);
+        expResult.setFilter(new During(
+                new Path(testModel.epTime),
+                new Interval(
+                        new DateTimeConstant(PlainTimestamp.of(2010, 6, 1, 0, 0).inZonalView(TIMEZONE_UTC)),
+                        new DateTimeConstant(PlainTimestamp.of(2010, 7, 1, 0, 0).inZonalView(TIMEZONE_UTC)))));
+        Query result = QueryParser.parseQuery(query, context, path);
+        result.validate(testModel.etRoom);
+        assertEquals(expResult, result);
+
+        // interval(start, duration)
+        query = "$filter=during(time, interval(2010-06-01T00:00:00Z, duration'P30D'))";
+        expResult = new Query(context, path);
+        expResult.setFilter(new During(
+                new Path(testModel.epTime),
+                new Interval(
+                        new DateTimeConstant(PlainTimestamp.of(2010, 6, 1, 0, 0).inZonalView(TIMEZONE_UTC)),
+                        DurationConstant.parse("P30D"))));
+        result = QueryParser.parseQuery(query, context, path);
+        result.validate(testModel.etRoom);
+        assertEquals(expResult, result);
+
+        // The parameters can be paths, following the example from the spec.
+        query = "$filter=during(time, interval(properties/refTime, duration'P1D'))";
+        expResult = new Query(context, path);
+        expResult.setFilter(new During(
+                new Path(testModel.epTime),
+                new Interval(
+                        new Path(StandardProperties.EP_PROPERTIES, new EntityPropertyCustom("refTime")),
+                        DurationConstant.parse("P1D"))));
+        result = QueryParser.parseQuery(query, context, path);
+        result.validate(testModel.etRoom);
+        assertEquals(expResult, result);
+    }
+
+    @Test
+    void testFilterIntervalToUrl() {
+        String query = "$filter=during(time, interval(2010-06-01T00:00:00Z, duration'P1D'))";
+        Query result = QueryParser.parseQuery(query, context, path);
+        result.validate(testModel.etRoom);
+        final Expression filter = result.getFilter();
+        assertTrue(filter instanceof During);
+        final Expression intervalExp = ((During) filter).getParameters().get(1);
+        assertTrue(intervalExp instanceof Interval);
+        assertEquals("interval(2010-06-01T00:00:00Z,duration'P1D')", intervalExp.toUrl());
+    }
+
+    @Test
+    void testFilterIntervalWrongParameterCount() {
+        String query = "$filter=during(time, interval(2010-06-01T00:00:00Z))";
+        final Query result = QueryParser.parseQuery(query, context, path);
+        assertThrows(IllegalArgumentException.class, () -> result.validate(testModel.etRoom));
+
+        query = "$filter=during(time, interval())";
+        final Query result2 = QueryParser.parseQuery(query, context, path);
+        assertThrows(IllegalArgumentException.class, () -> result2.validate(testModel.etRoom));
+
+        query = "$filter=during(time, interval(2010-06-01T00:00:00Z, 2010-07-01T00:00:00Z, 2010-08-01T00:00:00Z))";
+        final Query result3 = QueryParser.parseQuery(query, context, path);
+        assertThrows(IllegalArgumentException.class, () -> result3.validate(testModel.etRoom));
+    }
+
+    @Test
+    void testIntervalCompress() {
+        Expression result = new Interval(
+                DateTimeConstant.parse("2010-06-01T00:00:00Z"),
+                DateTimeConstant.parse("2010-07-01T00:00:00Z")).compress();
+        assertEquals(IntervalConstant.parse("2010-06-01T00:00:00Z/2010-07-01T00:00:00Z"), result);
+
+        result = new Interval(
+                DateTimeConstant.parse("2010-06-01T00:00:00Z"),
+                DurationConstant.parse("P1D")).compress();
+        assertEquals(IntervalConstant.parse("2010-06-01T00:00:00Z/2010-06-02T00:00:00Z"), result);
+
+        // An interval with a non-constant parameter is not folded.
+        result = new Interval(new Path(testModel.epTime), DurationConstant.parse("P1D")).compress();
+        assertTrue(result instanceof Interval);
     }
 }
