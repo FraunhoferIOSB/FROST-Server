@@ -19,6 +19,7 @@ package de.fraunhofer.iosb.ilt.frostserver.plugin.modelsampling;
 
 import static de.fraunhofer.iosb.ilt.frostserver.service.InitResult.INIT_DELAY;
 
+import de.fraunhofer.iosb.ilt.frostserver.plugin.coremodelv2.PluginCoreModelV2;
 import de.fraunhofer.iosb.ilt.frostserver.plugin.modelloader.PluginModelLoader;
 import de.fraunhofer.iosb.ilt.frostserver.service.InitResult;
 import de.fraunhofer.iosb.ilt.frostserver.service.Plugin;
@@ -51,6 +52,11 @@ public class PluginModelSampling implements Plugin, ConfigDefaults {
             PluginModelLoader pml = pluginManager.getPlugin(PluginModelLoader.class);
             if (pml == null || !pml.isEnabled()) {
                 LOGGER.warn("PluginModelLoader must be enabled first, delaying initialisation...");
+                return INIT_DELAY;
+            }
+            boolean pcmV2 = pluginManager.isPluginEnabled(PluginCoreModelV2.class);
+            if (!pcmV2) {
+                LOGGER.warn("PluginCoreModelV2 must be enabled first, delaying initialisation...");
                 return INIT_DELAY;
             }
             pml.addLiquibaseFile("pluginmodelsampling/liquibase/tables.xml");

@@ -59,6 +59,11 @@ public class PluginModelOM implements PluginModel, ConfigDefaults {
                 LOGGER.warn("PluginModelLoader must be enabled before the Actuation plugin, delaying initialisation...");
                 return INIT_DELAY;
             }
+            boolean pcmV2 = pluginManager.isPluginEnabled(PluginCoreModelV2.class);
+            if (!pcmV2) {
+                LOGGER.warn("PluginCoreModelV2 must be enabled first, delaying initialisation...");
+                return INIT_DELAY;
+            }
             pml.addLiquibaseFile("pluginmodelom/liquibase/tables.xml");
             pml.addModelFile("pluginmodelom/model/Deployment.json");
             pml.addModelFile("pluginmodelom/model/LinkingTime.json");
