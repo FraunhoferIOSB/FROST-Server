@@ -142,6 +142,9 @@ public class BasicAuthFilter implements Filter {
         } else {
             boolean admin = userData.roles.contains(roleAdmin);
             chain.doFilter(new RequestWrapper(request, new PrincipalExtended(userData.userName, admin, userData.roles)), response);
+            if (response.getStatus() == 401) {
+                response.addHeader(AUTHORIZATION_REQUIRED_HEADER, authHeaderValue);
+            }
         }
     }
 
