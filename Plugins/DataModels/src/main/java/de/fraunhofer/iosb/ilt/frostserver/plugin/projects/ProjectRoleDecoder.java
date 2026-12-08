@@ -17,11 +17,7 @@
  */
 package de.fraunhofer.iosb.ilt.frostserver.plugin.projects;
 
-import static de.fraunhofer.iosb.ilt.frostserver.auth.keycloak.KeycloakSettings.TAG_USERNAME_COLUMN;
-import static de.fraunhofer.iosb.ilt.frostserver.auth.keycloak.KeycloakSettings.TAG_USER_TABLE;
-
-import de.fraunhofer.iosb.ilt.frostserver.auth.keycloak.KeycloakSettings;
-import de.fraunhofer.iosb.ilt.frostserver.auth.keycloak.UserRoleDecoder;
+import de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.user.UserRoleDecoder;
 import de.fraunhofer.iosb.ilt.frostserver.settings.CoreSettings;
 import de.fraunhofer.iosb.ilt.settings.ConfigDefaults;
 import de.fraunhofer.iosb.ilt.settings.Settings;
@@ -57,6 +53,12 @@ public class ProjectRoleDecoder implements UserRoleDecoder, ConfigDefaults {
     @DefaultValue(UPR_ROLE_REGEX)
     public static final String TAG_ROLE_REGEX = "prd.roleRegex";
 
+    @DefaultValue("USERS")
+    public static final String TAG_USER_TABLE = "userTable";
+
+    @DefaultValue("USER_NAME")
+    public static final String TAG_USERNAME_COLUMN = "usernameColumn";
+
     private static final Logger LOGGER = LoggerFactory.getLogger(ProjectRoleDecoder.class.getName());
 
     private String userTable;
@@ -68,8 +70,8 @@ public class ProjectRoleDecoder implements UserRoleDecoder, ConfigDefaults {
     @Override
     public void init(CoreSettings coreSettings) {
         final Settings authSettings = coreSettings.getAuthSettings();
-        userTable = authSettings.get(TAG_USER_TABLE, KeycloakSettings.class);
-        usernameColumn = authSettings.get(TAG_USERNAME_COLUMN, KeycloakSettings.class);
+        userTable = authSettings.get(TAG_USER_TABLE, ProjectRoleDecoder.class);
+        usernameColumn = authSettings.get(TAG_USERNAME_COLUMN, ProjectRoleDecoder.class);
         uprInsertQuery = authSettings.get(TAG_UPR_INSERT_QUERY, ProjectRoleDecoder.class);
         uprCleanupQuery = authSettings.get(TAG_UPR_CLEANUP_QUERY, ProjectRoleDecoder.class);
         String projectRoleRegex = authSettings.get(TAG_ROLE_REGEX, ProjectRoleDecoder.class);

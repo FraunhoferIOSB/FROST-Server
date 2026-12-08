@@ -20,6 +20,7 @@ package de.fraunhofer.iosb.ilt.frostserver.auth.oidc;
 import static de.fraunhofer.iosb.ilt.frostserver.auth.oidc.OidcSettings.TAG_USERNAME_COLUMN;
 import static de.fraunhofer.iosb.ilt.frostserver.auth.oidc.OidcSettings.TAG_USER_TABLE;
 
+import de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.user.UserRoleDecoder;
 import de.fraunhofer.iosb.ilt.frostserver.settings.CoreSettings;
 import de.fraunhofer.iosb.ilt.settings.Settings;
 import java.util.Set;
