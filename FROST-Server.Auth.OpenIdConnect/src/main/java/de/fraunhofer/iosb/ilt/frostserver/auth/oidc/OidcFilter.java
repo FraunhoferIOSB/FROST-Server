@@ -18,7 +18,6 @@
 package de.fraunhofer.iosb.ilt.frostserver.auth.oidc;
 
 import static de.fraunhofer.iosb.ilt.frostserver.auth.oidc.OidcSettings.TAG_REGISTER_USER_LOCALLY;
-import static de.fraunhofer.iosb.ilt.frostserver.settings.CoreSettings.TAG_AUTHENTICATE_ONLY;
 import static de.fraunhofer.iosb.ilt.frostserver.settings.CoreSettings.TAG_AUTH_ALLOW_ANON_READ;
 import static de.fraunhofer.iosb.ilt.frostserver.settings.CoreSettings.TAG_CORE_SETTINGS;
 
@@ -48,9 +47,6 @@ import com.nimbusds.openid.connect.sdk.OIDCTokenResponse;
 import com.nimbusds.openid.connect.sdk.OIDCTokenResponseParser;
 import com.nimbusds.openid.connect.sdk.claims.ClaimsSetRequest;
 import de.fraunhofer.iosb.ilt.frostserver.settings.CoreSettings;
-import static de.fraunhofer.iosb.ilt.frostserver.settings.CoreSettings.TAG_AUTH_ROLE_ADMIN;
-import de.fraunhofer.iosb.ilt.frostserver.util.AuthUtils;
-import de.fraunhofer.iosb.ilt.frostserver.util.AuthUtils.Role;
 import de.fraunhofer.iosb.ilt.frostserver.util.HttpMethod;
 import de.fraunhofer.iosb.ilt.frostserver.util.StringHelper;
 import de.fraunhofer.iosb.ilt.frostserver.util.user.PrincipalExtended;
@@ -68,8 +64,6 @@ import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.util.HashMap;
-import java.util.Map;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
@@ -97,7 +91,6 @@ public class OidcFilter implements Filter {
     private static final String HEADER_START_BEARER = "Bearer ";
     private static final String SESSION_KEY_STATE = "OidcFilter.state";
 
-    private String roleAdmin;
     private boolean registerUserLocally;
     private boolean allowAnonymous;
     private DatabaseHandler databaseHandler;
@@ -107,7 +100,6 @@ public class OidcFilter implements Filter {
     public void init(FilterConfig filterConfig) throws ServletException {
         CoreSettings coreSettings = getCoreSettings(filterConfig);
         Settings authSettings = coreSettings.getAuthSettings();
-        roleAdmin = authSettings.get(TAG_AUTH_ROLE_ADMIN, CoreSettings.class);
         allowAnonymous = authSettings.getBoolean(TAG_AUTH_ALLOW_ANON_READ, CoreSettings.class);
         registerUserLocally = authSettings.getBoolean(TAG_REGISTER_USER_LOCALLY, OidcSettings.class);
         if (registerUserLocally) {
