@@ -17,31 +17,15 @@
  */
 package de.fraunhofer.iosb.ilt.frostserver.auth.keycloak;
 
-import de.fraunhofer.iosb.ilt.frostserver.settings.CoreSettings;
-import java.util.Set;
-import org.jooq.DSLContext;
-
 /**
  * A interface for classes that decode Roles.
+ *
+ * @deprecated Use
+ * {@link de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.user.UserRoleDecoder}
+ * instead. This interface is kept only for backwards compatibility; it
+ * extends the new interface, so old implementations keep working.
  */
-public interface UserRoleDecoder {
+@Deprecated
+public interface UserRoleDecoder extends de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.user.UserRoleDecoder {
 
-    /**
-     * Initialise the role decoder.
-     *
-     * @param coreSettings The CoreSettings to load setting from.
-     */
-    public default void init(CoreSettings coreSettings) {
-        // Does nothing by default.
-    }
-
-    /**
-     * Decode the given role for the user with the given name. Use the given
-     * DSLContext for any database access.
-     *
-     * @param username The name of the user the role belongs to.
-     * @param roles The roles to decode for the user.
-     * @param dslContext The DSL Context for database access.
-     */
-    public void decodeUserRoles(String username, Set<String> roles, DSLContext dslContext);
 }

@@ -15,14 +15,16 @@
  * You should have received a copy of the GNU Lesser General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-package de.fraunhofer.iosb.ilt.frostserver.auth.oidc;
+package de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.user;
 
 import de.fraunhofer.iosb.ilt.frostserver.settings.CoreSettings;
 import java.util.Set;
 import org.jooq.DSLContext;
 
 /**
- * A interface for classes that decode Roles.
+ * A interface for classes that decode Roles. Auth providers that register
+ * users locally use classes implementing this interface to decode the roles
+ * of a user, and add the user to a local database.
  */
 public interface UserRoleDecoder {
 

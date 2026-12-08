@@ -22,6 +22,7 @@ import static de.fraunhofer.iosb.ilt.frostserver.auth.keycloak.KeycloakSettings.
 import static de.fraunhofer.iosb.ilt.frostserver.auth.keycloak.KeycloakSettings.TAG_USER_ROLE_DECODER_CLASS;
 import static de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.utils.ConnectionUtils.TAG_DB_URL;
 
+import de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.user.UserRoleDecoder;
 import de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.utils.ConnectionUtils;
 import de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.utils.ConnectionUtils.ConnectionWrapper;
 import de.fraunhofer.iosb.ilt.frostserver.settings.CoreSettings;
