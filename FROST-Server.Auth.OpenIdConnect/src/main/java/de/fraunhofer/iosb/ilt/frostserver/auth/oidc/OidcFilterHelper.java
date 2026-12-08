@@ -50,7 +50,6 @@ public class OidcFilterHelper {
             urlPatterns.add("/" + version.urlPart + "/*");
         }
         urlPatterns.add("/DatabaseStatus");
-        urlPatterns.add("/keycloak/*");
 
         String filterClass = OidcFilter.class.getName();
         String filterName = "AuthFilterSta";

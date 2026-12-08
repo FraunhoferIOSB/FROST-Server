@@ -70,10 +70,16 @@ import de.fraunhofer.iosb.ilt.statests.f01auth.BasicAuthTests11;
 import de.fraunhofer.iosb.ilt.statests.f01auth.FineGrainedAuthTestsBasic11;
 import de.fraunhofer.iosb.ilt.statests.f01auth.FineGrainedAuthTestsKeycloak11;
 import de.fraunhofer.iosb.ilt.statests.f01auth.FineGrainedAuthTestsKeycloakAnon11;
+import de.fraunhofer.iosb.ilt.statests.f01auth.FineGrainedAuthTestsOidc11;
+import de.fraunhofer.iosb.ilt.statests.f01auth.FineGrainedAuthTestsOidcAnon11;
 import de.fraunhofer.iosb.ilt.statests.f01auth.KeyCloakAnonReadTests10;
 import de.fraunhofer.iosb.ilt.statests.f01auth.KeyCloakAnonReadTests11;
 import de.fraunhofer.iosb.ilt.statests.f01auth.KeyCloakTests10;
 import de.fraunhofer.iosb.ilt.statests.f01auth.KeyCloakTests11;
+import de.fraunhofer.iosb.ilt.statests.f01auth.OidcAnonReadTests10;
+import de.fraunhofer.iosb.ilt.statests.f01auth.OidcAnonReadTests11;
+import de.fraunhofer.iosb.ilt.statests.f01auth.OidcTests10;
+import de.fraunhofer.iosb.ilt.statests.f01auth.OidcTests11;
 import de.fraunhofer.iosb.ilt.statests.f01auth.ProjectAuthTestsBasic11;
 import de.fraunhofer.iosb.ilt.statests.f01auth.ProjectAuthTestsBasicAnon11;
 import de.fraunhofer.iosb.ilt.statests.f02customlinks.CustomLinksTests10;
@@ -159,6 +165,12 @@ import org.slf4j.LoggerFactory;
     FineGrainedAuthTestsBasic11.class,
     FineGrainedAuthTestsKeycloak11.class,
     FineGrainedAuthTestsKeycloakAnon11.class,
+    OidcTests10.class,
+    OidcTests11.class,
+    OidcAnonReadTests10.class,
+    OidcAnonReadTests11.class,
+    FineGrainedAuthTestsOidc11.class,
+    FineGrainedAuthTestsOidcAnon11.class,
     ProjectAuthTestsBasic11.class,
     ProjectAuthTestsBasicAnon11.class,
     SuiteFinaliser1.class,
@@ -209,12 +221,12 @@ class TestSuite {
             final int countSets = HTTPMethods.getSetCount();
 
             HTTPMethods.resetStats();
-            Assertions.assertEquals(1182, countDelete, "Unexpected number of DELETE calls.");
-            Assertions.assertEquals(11508, countGet, "Unexpected number of GET calls.");
-            Assertions.assertEquals(249, countPatch, "Unexpected number of PATCH calls.");
-            Assertions.assertEquals(1525, countPost, "Unexpected number of POST calls.");
+            Assertions.assertEquals(1297, countDelete, "Unexpected number of DELETE calls.");
+            Assertions.assertEquals(12077, countGet, "Unexpected number of GET calls.");
+            Assertions.assertEquals(297, countPatch, "Unexpected number of PATCH calls.");
+            Assertions.assertEquals(1651, countPost, "Unexpected number of POST calls.");
             Assertions.assertEquals(64, countPut, "Unexpected number of PUT calls.");
-            Assertions.assertEquals(57, countSets, "Unexpected number of call sets.");
+            Assertions.assertEquals(63, countSets, "Unexpected number of call sets.");
         }
     }
 

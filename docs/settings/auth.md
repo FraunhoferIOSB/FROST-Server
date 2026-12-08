@@ -43,7 +43,7 @@ FROST-Server asks the AuthProvider if the user has the following roles:
 * **admin:**  
   Can the user call the DatabaseStatus script. This is only possible over HTTP.
 
-Currently there are two auth packages included: `FROST-Server.Auth.Basic` and `FROST-Server.Auth.Keycloak`.
+Currently there are three auth packages included: `FROST-Server.Auth.Basic`, `FROST-Server.Auth.Keycloak` and `FROST-Server.Auth.OpenIdConnect`.
 
 ## DatabaseStatus
 
@@ -62,6 +62,8 @@ These are generic settings for authentication/authorisation.
     An authentication provider that user basic authentication for HTTP, and stores user information in a database.
   * **`de.fraunhofer.iosb.ilt.frostserver.auth.keycloak.KeycloakAuthProvider`:**  
     An authentication provider that uses a keycloak server for authentication.
+  * **`de.fraunhofer.iosb.ilt.frostserver.auth.oidc.OidcAuthProvider`:**  
+    An authentication provider that uses any OpenID-Connect capable auth server for authentication. This is the replacement for the KeycloakAuthProvider, which is based on the deprecated Keycloak client.
 * **auth.allowAnonymousRead:** Default: `false`  
   If true, anonymous users are allowed to read (GET) data.
 * **auth.authenticateOnly:** since 2.2.0, Default: `false`  
@@ -174,9 +176,57 @@ Realm roles do not automatically apply to FROST.
   If registerUserLocally is true, the user cache is checked this often, to remove timed-out users. Must be an [ISO 8601 Duration](https://en.wikipedia.org/wiki/ISO_8601#Durations).
 
 
+### Settings for the auth provider class `OidcAuthProvider`
+
+The OidcAuthProvider works with any OpenID-Connect capable auth server, for example Keycloak, and is the replacement for the KeycloakAuthProvider.
+It supports the OpenID-Connect Authorization Code Flow for browsers, Bearer tokens for HTTP clients, and the Resource Owner Password Credentials grant for MQTT clients.
+
+The provider can be configured in two ways:
+
+* using a Keycloak JSON config file, with the same `keycloakConfig`, `keycloakConfigFile`, `keycloakConfigUrl` and `keycloakConfigSecret` options as the KeycloakAuthProvider, for easy migration,
+* or using any OpenID-Connect server, by setting the option `oidc.wellKnownConfigUrl` to the well-known configuration URL of the server, for example: `https://keycloak.example.com/realms/[realm]/.well-known/openid-configuration`.
+
+* **auth.keycloakConfig:** Default: empty  
+  The json content of the keycloak json config file.
+* **auth.keycloakConfigFile:** Default: empty  
+  The path to the keycloak json config file.
+* **auth.keycloakConfigUrl:** Default: empty  
+  The URL on the Keycloak server that can be used to download the Keycloak config file. Usually this url is in the form
+        of: `https://keycloak.example.com/auth/realms/[realm]/clients-registrations/install/[client id]`
+* **auth.keycloakConfigSecret:** Default: empty  
+  If the client has "access-type" set to "confidential" then a secret is required to download the configuration.
+        This secret can be found in the configuration itself, in Keycloak.
+* **auth.oidc.wellKnownConfigUrl:** Default: empty  
+  The well-known OpenID-Connect configuration URL of the auth server, for example:
+        `https://keycloak.example.com/realms/[realm]/.well-known/openid-configuration`
+* **auth.oidc.clientId:** Default: empty  
+  The client id that FROST-Server has in the auth server. Only needed when using the wellKnownConfigUrl.
+* **auth.oidc.clientSecret:** Default: empty  
+  The secret belonging to the client id. Leave empty for public clients.
+* **auth.oidc.usernamePath:** Default: `sub`  
+  The path in the token where the user name is found.
+* **auth.oidc.rolesPaths:** Default: `resource_access/frost-server/roles,realm_access/roles`  
+  A comma separated list of paths in the token where the roles of the user are found.
+* **auth.oidc.bearerTokenAudience:** Default: the client id  
+  The audience that Bearer tokens must have. If your auth server puts a different audience in the tokens it hands out, configure it here.
+* **auth.oidc.jwsAlgorithm:** Default: `RS256`  
+  The algorithm the auth server uses to sign its tokens, for example `RS256`, `ES256` or `RS512`.
+* **auth.oidc.clockSkewSeconds:** Default: `30`  
+  The maximum clock skew, in seconds, allowed when validating the expiry and issue times of tokens.
+* **auth.registerUserLocally:** Since 2.3.0, Default: `false`  
+  If a user succesfully logs in, the user account is also registered in a local database.
+* **auth.userRoleDecoderClass:** Since 2.4.0  
+  If registerUserLocally is true, the java class used to decode Users and Roles coming from the auth server, and add them to a local database.
+        Default value: `de.fraunhofer.iosb.ilt.frostserver.auth.oidc.UserRoleDecoderDflt`
+* **auth.userCacheLifetime:** Since 2.4.0, Default: `PT5M`  
+  If registerUserLocally is true, decoded users and roles are cached for this long. Must be an [ISO 8601 Duration](https://en.wikipedia.org/wiki/ISO_8601#Durations).
+* **auth.userCacheCleanupInterval:** Since 2.4.0, Default: `PT5S`  
+  If registerUserLocally is true, the user cache is checked this often, to remove timed-out users. Must be an [ISO 8601 Duration](https://en.wikipedia.org/wiki/ISO_8601#Durations).
+
+
 ### Settings for the UserRoleDecoder class `UserRoleDecoderDflt`
 
-When **auth.registerUserLocally** is used in the KeyCloak Auth Provider, this is the default class used for this registration.
+When **auth.registerUserLocally** is used in the KeyCloak or OpenIdConnect Auth Provider, this is the default class used for this registration.
 It checks if the username exist in the `userTable.usernameColumn` and if not, does an insert on this table/column.
 
 The Projects Plugin comes with its own UserRoleDecoder class.
