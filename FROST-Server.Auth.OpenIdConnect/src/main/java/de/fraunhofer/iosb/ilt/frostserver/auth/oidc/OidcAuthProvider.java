@@ -102,6 +102,12 @@ public class OidcAuthProvider implements AuthProvider {
             }
         } else {
             pe = Utils.checkLogin(config, username, password);
+            if (pe != null) {
+                // The password grant checked the given username and password
+                // with the auth server; use the username as given by the
+                // client as principal name, like the Keycloak provider does.
+                pe = new PrincipalExtended(username, pe.isAdmin(), pe.getRoles());
+            }
         }
         if (pe == null) {
             return false;
