@@ -30,15 +30,10 @@ import de.fraunhofer.iosb.ilt.frostserver.util.UserCaches;
 import de.fraunhofer.iosb.ilt.frostserver.util.exception.UpgradeFailedException;
 import de.fraunhofer.iosb.ilt.frostserver.util.user.PrincipalExtended;
 import de.fraunhofer.iosb.ilt.frostserver.util.user.UserClientInfo;
-import de.fraunhofer.iosb.ilt.frostserver.util.user.UserData;
 import de.fraunhofer.iosb.ilt.settings.Settings;
 import java.io.IOException;
 import java.io.Writer;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
-import java.util.Iterator;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,26 +42,16 @@ public class OidcAuthProvider implements AuthProvider {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(OidcAuthProvider.class);
 
-    private static final int CUTOFF_HOURS = 24;
-
-    private CoreSettings coreSettings;
-    private int maxClientsPerUser;
     private boolean registerUserLocally;
     private DatabaseHandler databaseHandler;
     private OidcConfiguration config;
 
     private final UserCaches userCaches = new UserCaches();
 
-    /**
-     * The map of clients. We need those to determine the authorisation.
-     */
-    private static final Map<String, Client> CLIENTMAP = new ConcurrentHashMap<>();
-
     @Override
     public InitResult init(CoreSettings coreSettings) {
-        this.coreSettings = coreSettings;
         final Settings authSettings = coreSettings.getAuthSettings();
-        maxClientsPerUser = authSettings.getInt(TAG_MAX_CLIENTS_PER_USER, OidcSettings.class);
+        userCaches.setMaxClientsPerUser(authSettings.getInt(TAG_MAX_CLIENTS_PER_USER, OidcSettings.class));
         registerUserLocally = authSettings.getBoolean(TAG_REGISTER_USER_LOCALLY, OidcSettings.class);
 
         try (PersistenceManager pm = PersistenceManagerFactory.getInstance(coreSettings).create()) {
@@ -81,6 +66,10 @@ public class OidcAuthProvider implements AuthProvider {
             databaseHandler = DatabaseHandler.getInstance(coreSettings);
         }
         config = Utils.createConfiguration(coreSettings);
+        if (config == null) {
+            LOGGER.error("Failed to create OpenID-Connect configuration.");
+            return InitResult.INIT_FAILED;
+        }
         return InitResult.INIT_OK;
     }
 
@@ -101,10 +90,12 @@ public class OidcAuthProvider implements AuthProvider {
 
     @Override
     public boolean isValidUser(String clientId, String username, String password) {
-        clientMapCleanup();
         PrincipalExtended pe;
         if (password.length() > 50) {
             pe = Utils.checkLogin(config, password);
+            if (pe == null) {
+                return false;
+            }
             if (!Strings.CS.equals(username, pe.getName())) {
                 LOGGER.info("Username {} does not match sub {}", username, pe.getName());
                 return false;
@@ -126,11 +117,7 @@ public class OidcAuthProvider implements AuthProvider {
         }
         userCaches.registerClientId(userInfo, clientId);
 
-        Client client = new Client(new UserData(pe.getName(), null));
-        client.setLastSeen(Instant.now());
-        CLIENTMAP.put(clientId, client);
-
-        return false;
+        return true;
     }
 
     @Override
@@ -146,53 +133,6 @@ public class OidcAuthProvider implements AuthProvider {
     @Override
     public boolean doUpgrades(Writer out, Map<String, Object> liquibaseParams) throws UpgradeFailedException, IOException {
         return true;
-    }
-
-    private void clientMapCleanup() {
-        try {
-            Instant cutoff = Instant.now();
-
-            cutoff = cutoff.plus(-CUTOFF_HOURS, ChronoUnit.HOURS);
-            LOGGER.debug("Cleaning up client map... Current size: {}.", CLIENTMAP.size());
-            Iterator<Map.Entry<String, Client>> i;
-            for (i = CLIENTMAP.entrySet().iterator(); i.hasNext();) {
-                Map.Entry<String, Client> entry = i.next();
-                if (entry.getValue().getLastSeen().isBefore(cutoff)) {
-                    i.remove();
-                }
-            }
-            LOGGER.debug("Done cleaning up client map. Current size: {}.", CLIENTMAP.size());
-        } catch (Exception e) {
-            LOGGER.warn("Exception while cleaning up client map.", e);
-        }
-    }
-
-    private class Client {
-
-        private final UserData userData;
-        private Instant lastSeen;
-
-        public Client(UserData userData) {
-            this.userData = userData;
-        }
-
-        /**
-         * @return the lastSeen
-         */
-        public Instant getLastSeen() {
-            return lastSeen;
-        }
-
-        /**
-         * @param lastSeen the lastSeen to set
-         */
-        public void setLastSeen(Instant lastSeen) {
-            this.lastSeen = lastSeen;
-        }
-
-        public UserData getUserData() {
-            return userData;
-        }
     }
 
 }
