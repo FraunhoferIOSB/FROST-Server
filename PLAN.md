@@ -141,7 +141,10 @@ deprecated `FROST-Server.Auth.Keycloak` provider.
 
 ## Phase 8 — Verification
 
-- [ ] `./mvnw spotless:apply` and `spotless:check` on all touched modules.
-- [ ] Build the module and its dependents (`FROST-Server.MQTTP`,
+- [x] `./mvnw spotless:apply` and `spotless:check` on all touched modules.
+- [x] Build the module and its dependents (`FROST-Server.MQTTP`,
   `FROST-Server.MCP`, `FROST-Server.HTTP`).
-- [ ] Run the new tests (Docker required for the Keycloak container).
+- [x] Run the new tests (Docker required for the Keycloak container).
+  All six OIDC test classes pass (134 tests), and the Keycloak test
+  classes still pass (134 tests, including the previously stale
+  `FineGrainedAuthTestsKeycloak11` stats).
