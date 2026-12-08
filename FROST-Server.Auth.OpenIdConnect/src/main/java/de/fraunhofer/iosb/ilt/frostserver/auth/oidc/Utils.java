@@ -43,6 +43,7 @@ import com.nimbusds.oauth2.sdk.auth.ClientSecretBasic;
 import com.nimbusds.oauth2.sdk.auth.Secret;
 import com.nimbusds.oauth2.sdk.id.ClientID;
 import com.nimbusds.oauth2.sdk.id.Issuer;
+import com.nimbusds.oauth2.sdk.token.AccessToken;
 import com.nimbusds.openid.connect.sdk.Nonce;
 import com.nimbusds.openid.connect.sdk.OIDCScopeValue;
 import com.nimbusds.openid.connect.sdk.OIDCTokenResponse;
@@ -532,7 +533,19 @@ public class Utils {
             LOGGER.error("Token endpoint did not return an OpenID-Connect token response.");
             return null;
         }
-        // Get the ID token, the server may also return an access and refresh token
+        // The roles of the user are usually in the access token, not in the
+        // ID token, so prefer the access token for the principal. Fall back
+        // to the ID token if the server did not return an access token, or
+        // if the access token is not a JWT.
+        AccessToken accessToken = successResponse.getOIDCTokens().getAccessToken();
+        if (accessToken != null) {
+            try {
+                JWT accessJwt = JWTParser.parse(accessToken.getValue());
+                return validateToken(config, accessJwt, new ClientID(config.getBearerTokenAudience()), null);
+            } catch (ParseException ex) {
+                LOGGER.info("Access token is not a JWT, falling back to the ID token.", ex);
+            }
+        }
         JWT idToken = successResponse.getOIDCTokens().getIDToken();
         return validateIdToken(config, idToken, null);
     }

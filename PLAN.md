@@ -117,14 +117,27 @@ deprecated `FROST-Server.Auth.Keycloak` provider.
 
 ## Phase 7 — Integration, docs, tests
 
-- [ ] `OidcFilterHelper`: drop the `/keycloak/*` url-pattern.
-- [ ] Add `FROST-Server.Auth.OpenIdConnect` dependency to
+- [x] `OidcFilterHelper`: drop the `/keycloak/*` url-pattern.
+- [x] Add `FROST-Server.Auth.OpenIdConnect` dependency to
   `FROST-Server.MQTTP` and `FROST-Server.MCP` poms.
-- [ ] Document `OidcAuthProvider` and its settings in
+- [x] Document `OidcAuthProvider` and its settings in
   `docs/settings/auth.md` (currently says "two auth packages", Keycloak
   only).
-- [ ] Add OIDC variants of the `f01auth` tests, reusing the Keycloak
+- [x] Add OIDC variants of the `f01auth` tests, reusing the Keycloak
   testcontainer as a generic OIDC IdP (well-known URL config).
+- [x] (extra) Moved the `UserRoleDecoder` interface to
+  `FROST-Server.SQLjooq` so the Projects plugin's `ProjectRoleDecoder`
+  works with both providers; the Keycloak interface stays as a deprecated
+  alias, and the DataModels plugin no longer depends on the Keycloak
+  module.
+- [x] (extra) Non-browser requests get a 401 with `WWW-Authenticate`
+  header instead of a redirect to the IdP; bearer-token clients no longer
+  force server-side session creation.
+- [x] (extra) ROPC grant: extract roles from the access token (Keycloak
+  does not put roles in ID tokens) and use the client-supplied username
+  as principal name, like the Keycloak provider does.
+- [x] (extra) Fixed stale GET count in `FineGrainedAuthTestsKeycloak11`
+  (pre-existing failure on this branch).
 
 ## Phase 8 — Verification
 
