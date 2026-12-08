@@ -19,19 +19,19 @@ package de.fraunhofer.iosb.ilt.frostserver.auth.oidc;
 
 import static de.fraunhofer.iosb.ilt.frostserver.auth.oidc.OidcSettings.TAG_MAX_CLIENTS_PER_USER;
 import static de.fraunhofer.iosb.ilt.frostserver.auth.oidc.OidcSettings.TAG_REGISTER_USER_LOCALLY;
-import static de.fraunhofer.iosb.ilt.frostserver.settings.CoreSettings.TAG_AUTHENTICATE_ONLY;
 
 import de.fraunhofer.iosb.ilt.frostserver.persistence.PersistenceManager;
 import de.fraunhofer.iosb.ilt.frostserver.persistence.PersistenceManagerFactory;
 import de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.JooqPersistenceManager;
 import de.fraunhofer.iosb.ilt.frostserver.service.InitResult;
 import de.fraunhofer.iosb.ilt.frostserver.settings.CoreSettings;
-import de.fraunhofer.iosb.ilt.frostserver.settings.Settings;
 import de.fraunhofer.iosb.ilt.frostserver.util.AuthProvider;
+import de.fraunhofer.iosb.ilt.frostserver.util.UserCaches;
 import de.fraunhofer.iosb.ilt.frostserver.util.exception.UpgradeFailedException;
 import de.fraunhofer.iosb.ilt.frostserver.util.user.PrincipalExtended;
 import de.fraunhofer.iosb.ilt.frostserver.util.user.UserClientInfo;
 import de.fraunhofer.iosb.ilt.frostserver.util.user.UserData;
+import de.fraunhofer.iosb.ilt.settings.Settings;
 import java.io.IOException;
 import java.io.Writer;
 import java.time.Instant;
@@ -52,12 +52,10 @@ public class OidcAuthProvider implements AuthProvider {
     private CoreSettings coreSettings;
     private int maxClientsPerUser;
     private boolean registerUserLocally;
-    private boolean authenticateOnly;
     private DatabaseHandler databaseHandler;
     private OidcConfiguration config;
 
-    private final Map<String, UserClientInfo> clientidToUserinfo = new ConcurrentHashMap<>();
-    private final Map<String, UserClientInfo> usernameToUserinfo = new ConcurrentHashMap<>();
+    private final UserCaches userCaches = new UserCaches();
 
     /**
      * The map of clients. We need those to determine the authorisation.
@@ -70,13 +68,12 @@ public class OidcAuthProvider implements AuthProvider {
         final Settings authSettings = coreSettings.getAuthSettings();
         maxClientsPerUser = authSettings.getInt(TAG_MAX_CLIENTS_PER_USER, OidcSettings.class);
         registerUserLocally = authSettings.getBoolean(TAG_REGISTER_USER_LOCALLY, OidcSettings.class);
-        authenticateOnly = authSettings.getBoolean(TAG_AUTHENTICATE_ONLY, CoreSettings.class);
-        if (authenticateOnly) {
-            PersistenceManagerFactory pm = PersistenceManagerFactory.getInstance(coreSettings);
+
+        try (PersistenceManager pm = PersistenceManagerFactory.getInstance(coreSettings).create()) {
             if (pm instanceof JooqPersistenceManager jpm) {
                 // Ensure security validators are initialised even if no specific
                 // security validators are defined.
-                jpm.getTableCollection().addSecurityValidator("", null);
+                jpm.getTableCollection().generateMissingSecurityValidators();
             }
         }
         if (registerUserLocally) {
@@ -88,8 +85,18 @@ public class OidcAuthProvider implements AuthProvider {
     }
 
     @Override
+    public UserCaches getUserCaches() {
+        return userCaches;
+    }
+
+    @Override
     public void addFilter(Object context, CoreSettings coreSettings) {
         OidcFilterHelper.createFilters(context, coreSettings);
+    }
+
+    @Override
+    public String getFilterClassName() {
+        return OidcFilter.class.getName();
     }
 
     @Override
@@ -112,50 +119,18 @@ public class OidcAuthProvider implements AuthProvider {
             databaseHandler.enureUserInUsertable(pe.getName(), pe.getRoles());
         }
 
-        final UserClientInfo userInfo = usernameToUserinfo.computeIfAbsent(pe.getName(), t -> new UserClientInfo());
+        final UserClientInfo userInfo = userCaches.getOrCreateUserInfo(pe.getName());
         userInfo.setUserPrincipal(pe);
-        String oldClientId = userInfo.addClientId(clientId, maxClientsPerUser);
-        if (oldClientId != null) {
-            clientidToUserinfo.remove(oldClientId);
+        if (pe.getUserKey() >= 0) {
+            userCaches.registerPrincipal(pe.getUserKey(), pe);
         }
-        clientidToUserinfo.put(clientId, userInfo);
+        userCaches.registerClientId(userInfo, clientId);
 
         Client client = new Client(new UserData(pe.getName(), null));
         client.setLastSeen(Instant.now());
         CLIENTMAP.put(clientId, client);
 
         return false;
-    }
-
-    @Override
-    public boolean userHasRole(String clientId, String userName, String roleName) {
-        Client client = CLIENTMAP.get(clientId);
-        if (client == null) {
-            LOGGER.info("No user for {}", clientId);
-            return false;
-        }
-        final UserData userData = client.getUserData();
-        if (!Strings.CS.equals(userName, userData.getUserName())) {
-            LOGGER.warn("ClientId {} belongs to user {}, not user {}", clientId, userData.getUserName(), userName);
-            return false;
-        }
-        client.setLastSeen(Instant.now());
-        if (authenticateOnly && !roleName.equalsIgnoreCase(config.getRoleAdmin())) {
-            LOGGER.trace("Only authenticating, not checking if User {} has role {}", userName, roleName);
-            return true;
-        }
-        boolean hasRole = userData.getRoles().contains(roleName);
-        LOGGER.trace("User {} has role {}: {}", userName, roleName, hasRole);
-        return hasRole;
-    }
-
-    @Override
-    public PrincipalExtended getUserPrincipal(String clientId) {
-        UserClientInfo userInfo = clientidToUserinfo.get(clientId);
-        if (userInfo == null) {
-            return PrincipalExtended.ANONYMOUS_PRINCIPAL;
-        }
-        return userInfo.getUserPrincipal();
     }
 
     @Override

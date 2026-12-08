@@ -26,7 +26,6 @@ import static de.fraunhofer.iosb.ilt.frostserver.settings.CoreSettings.TAG_AUTH_
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSObject;
@@ -55,13 +54,13 @@ import com.nimbusds.openid.connect.sdk.claims.UserInfo;
 import com.nimbusds.openid.connect.sdk.validators.IDTokenValidator;
 import de.fraunhofer.iosb.ilt.frostserver.model.CollectionsHelper;
 import de.fraunhofer.iosb.ilt.frostserver.settings.CoreSettings;
-import de.fraunhofer.iosb.ilt.frostserver.settings.Settings;
 import de.fraunhofer.iosb.ilt.frostserver.util.AuthUtils.Role;
 import de.fraunhofer.iosb.ilt.frostserver.util.HttpMethod;
 import de.fraunhofer.iosb.ilt.frostserver.util.SimpleJsonMapper;
 import de.fraunhofer.iosb.ilt.frostserver.util.StringHelper;
 import de.fraunhofer.iosb.ilt.frostserver.util.user.PrincipalExtended;
 import de.fraunhofer.iosb.ilt.frostserver.util.user.UserData;
+import de.fraunhofer.iosb.ilt.settings.Settings;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URL;
@@ -83,6 +82,7 @@ import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.impl.client.HttpClients;
 import org.apache.http.util.EntityUtils;
 import org.slf4j.LoggerFactory;
+import tools.jackson.core.JacksonException;
 
 public class Utils {
 
@@ -93,20 +93,6 @@ public class Utils {
 
     private Utils() {
         // Utility class.
-    }
-
-    /**
-     * An interface for classes that map HTTP methods to a user Role.
-     */
-    public static interface MethodRoleMapper {
-
-        /**
-         * Map the given method to a user Role.
-         *
-         * @param method The method to map.
-         * @return the Role the user must have to execute the method.
-         */
-        public Role findRole(HttpMethod method);
     }
 
     /**
@@ -336,7 +322,7 @@ public class Utils {
                 kcConfig.credentials = new KeycloakConfig.Credentials().setSecret(keycloakConfigSecret);
             }
             return kcConfig;
-        } catch (JsonProcessingException ex) {
+        } catch (JacksonException ex) {
             LOGGER.error("Failed to parse KeyCloak config.", ex);
             return null;
         }
@@ -368,7 +354,7 @@ public class Utils {
         String wellKnownConfigString = getWellKnownConfigFromServer(configUrl);
         try {
             return SimpleJsonMapper.getSimpleObjectMapper().readValue(wellKnownConfigString, WellKnownOpenidConfig.class);
-        } catch (JsonProcessingException ex) {
+        } catch (JacksonException ex) {
             LOGGER.error("Failed to parse KeyCloak config.", ex);
             return null;
         }
