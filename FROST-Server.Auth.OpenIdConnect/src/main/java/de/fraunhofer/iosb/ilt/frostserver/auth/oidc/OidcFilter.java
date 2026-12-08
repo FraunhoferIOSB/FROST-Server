@@ -48,12 +48,13 @@ import com.nimbusds.openid.connect.sdk.OIDCTokenResponse;
 import com.nimbusds.openid.connect.sdk.OIDCTokenResponseParser;
 import com.nimbusds.openid.connect.sdk.claims.ClaimsSetRequest;
 import de.fraunhofer.iosb.ilt.frostserver.settings.CoreSettings;
-import de.fraunhofer.iosb.ilt.frostserver.settings.Settings;
+import static de.fraunhofer.iosb.ilt.frostserver.settings.CoreSettings.TAG_AUTH_ROLE_ADMIN;
 import de.fraunhofer.iosb.ilt.frostserver.util.AuthUtils;
 import de.fraunhofer.iosb.ilt.frostserver.util.AuthUtils.Role;
 import de.fraunhofer.iosb.ilt.frostserver.util.HttpMethod;
 import de.fraunhofer.iosb.ilt.frostserver.util.StringHelper;
 import de.fraunhofer.iosb.ilt.frostserver.util.user.PrincipalExtended;
+import de.fraunhofer.iosb.ilt.settings.Settings;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.FilterConfig;
@@ -96,11 +97,9 @@ public class OidcFilter implements Filter {
     private static final String HEADER_START_BEARER = "Bearer ";
     private static final String SESSION_KEY_STATE = "OidcFilter.state";
 
-    private final Map<String, Utils.MethodRoleMapper> roleMappersByPath = new HashMap<>();
-
-    private Map<Role, String> roleMappings;
-    private boolean authenticateOnly;
+    private String roleAdmin;
     private boolean registerUserLocally;
+    private boolean allowAnonymous;
     private DatabaseHandler databaseHandler;
     private OidcConfiguration config;
 
@@ -108,48 +107,13 @@ public class OidcFilter implements Filter {
     public void init(FilterConfig filterConfig) throws ServletException {
         CoreSettings coreSettings = getCoreSettings(filterConfig);
         Settings authSettings = coreSettings.getAuthSettings();
-        roleMappings = AuthUtils.loadRoleMapping(authSettings);
-        authenticateOnly = authSettings.getBoolean(TAG_AUTHENTICATE_ONLY, CoreSettings.class);
+        roleAdmin = authSettings.get(TAG_AUTH_ROLE_ADMIN, CoreSettings.class);
+        allowAnonymous = authSettings.getBoolean(TAG_AUTH_ALLOW_ANON_READ, CoreSettings.class);
         registerUserLocally = authSettings.getBoolean(TAG_REGISTER_USER_LOCALLY, OidcSettings.class);
         if (registerUserLocally) {
             databaseHandler = DatabaseHandler.getInstance(coreSettings);
         }
 
-        final boolean anonRead = authSettings.getBoolean(TAG_AUTH_ALLOW_ANON_READ, CoreSettings.class);
-        roleMappersByPath.put("/Data", method -> Role.ADMIN);
-        roleMappersByPath.put("/keyc", method -> Role.ADMIN);
-        final Utils.MethodRoleMapper roleMapperSta = (HttpMethod method) -> {
-            switch (method) {
-                case DELETE:
-                    return Role.DELETE;
-
-                case GET:
-                case HEAD:
-                    if (anonRead) {
-                        return Role.NONE;
-                    }
-                    return Role.READ;
-
-                case PATCH:
-                    return Role.UPDATE;
-
-                case POST:
-                    return Role.CREATE;
-
-                case PUT:
-                    return Role.UPDATE;
-
-                case OPTIONS:
-                    return Role.NONE;
-
-                default:
-                    LOGGER.error("Unknown method: {}", method);
-                    return Role.ERROR;
-            }
-        };
-        for (String version : coreSettings.getPluginManager().getVersions().keySet()) {
-            roleMappersByPath.put("/" + version, roleMapperSta);
-        }
         config = Utils.createConfiguration(coreSettings);
         if (config == null) {
             LOGGER.error("Failed to load OpenID-Connect configuration.");
@@ -175,14 +139,10 @@ public class OidcFilter implements Filter {
             LOGGER.error("No configuration.");
             throwHttpError(500, httpResponse);
         }
-        String pathInfo = findPathInfo(httpRequest);
-        Role requiredRole = findRequiredRoleForRequest(httpRequest, pathInfo);
-        if (!authenticateOnly && requiredRole == Role.NONE) {
+
+        HttpMethod method = findMethodForRequest(httpRequest);
+        if (allowAnonymous && (method == HttpMethod.GET || method == HttpMethod.HEAD || method == HttpMethod.OPTIONS)) {
             chain.doFilter(request, response);
-            return;
-        }
-        if (requiredRole == Role.ERROR) {
-            throwHttpError(400, httpResponse);
             return;
         }
 
@@ -314,17 +274,7 @@ public class OidcFilter implements Filter {
             }
         }
 
-        if (authenticateOnly) {
-            chain.doFilter(new RequestWrapper(httpRequest, pe), response);
-            return;
-        }
-        if (pe.getRoles().contains(roleMappings.get(requiredRole))) {
-            LOGGER.debug("User has correct role.");
-            chain.doFilter(new RequestWrapper(httpRequest, pe), response);
-            return;
-        }
-        LOGGER.debug("User is not allowed.");
-        throwHttpError(403, httpResponse);
+        chain.doFilter(new RequestWrapper(httpRequest, pe), response);
     }
 
     private boolean hasStateAndCode(HttpServletRequest httpRequest) {
@@ -380,45 +330,13 @@ public class OidcFilter implements Filter {
         }
     }
 
-    private String findPathInfo(HttpServletRequest httpRequest) throws IllegalArgumentException {
-        final String requestURI = httpRequest.getRequestURI();
-        final String contextPath = httpRequest.getContextPath();
-        final String servletPath = httpRequest.getServletPath();
-        final String preVersionPath = contextPath + servletPath;
-        String pathInfo;
-        if (requestURI.startsWith(preVersionPath)) {
-            pathInfo = StringHelper.urlDecode(requestURI.substring(preVersionPath.length()));
-        } else if (!servletPath.isEmpty()) {
-            pathInfo = servletPath;
-        } else {
-            throw new IllegalArgumentException("Path oddness!");
-        }
-        if (pathInfo.isEmpty()) {
-            pathInfo = servletPath;
-        }
-        LOGGER.trace("\nrequestURI: {}\ncontextPath: {}\nservletPath: {}\nfullPath: {}\npathInfo: {}", requestURI, contextPath, servletPath, preVersionPath, pathInfo);
-        return pathInfo;
-    }
-
-    private Role findRequiredRoleForRequest(HttpServletRequest httpRequest, String pathInfo) {
-        final HttpMethod method;
+    private HttpMethod findMethodForRequest(HttpServletRequest httpRequest) {
         try {
-            method = HttpMethod.valueOf(httpRequest.getMethod().toUpperCase());
+            return HttpMethod.valueOf(httpRequest.getMethod().toUpperCase());
         } catch (IllegalArgumentException exc) {
             LOGGER.debug("Rejecting request: Unknown method: {}.", httpRequest.getMethod());
-            return Role.ERROR;
+            return null;
         }
-
-        Utils.MethodRoleMapper mapper = roleMappersByPath.get(pathInfo.substring(0, 5));
-        if (mapper == null) {
-            if (LOGGER.isErrorEnabled()) {
-                LOGGER.error("No role mapper for servletPath: {}", StringHelper.cleanForLogging(pathInfo));
-            }
-            return Role.ERROR;
-        }
-        Role requiredRole = mapper.findRole(method);
-        LOGGER.debug("Role {} required for request {} {}", requiredRole, httpRequest.getMethod(), httpRequest.getRequestURI());
-        return requiredRole;
     }
 
     private void throwHttpError(int code, HttpServletResponse response) {
