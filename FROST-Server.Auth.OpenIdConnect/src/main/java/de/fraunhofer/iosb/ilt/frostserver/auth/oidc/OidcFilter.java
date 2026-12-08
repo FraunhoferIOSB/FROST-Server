@@ -36,7 +36,6 @@ import com.nimbusds.oauth2.sdk.auth.ClientSecretBasic;
 import com.nimbusds.oauth2.sdk.auth.Secret;
 import com.nimbusds.oauth2.sdk.id.ClientID;
 import com.nimbusds.oauth2.sdk.id.State;
-import com.nimbusds.oauth2.sdk.token.AccessToken;
 import com.nimbusds.openid.connect.sdk.AuthenticationErrorResponse;
 import com.nimbusds.openid.connect.sdk.AuthenticationRequest;
 import com.nimbusds.openid.connect.sdk.AuthenticationResponse;
@@ -130,32 +129,24 @@ public class OidcFilter implements Filter {
         if (config == null) {
             LOGGER.error("No configuration.");
             throwHttpError(500, httpResponse);
-        }
-
-        HttpMethod method = findMethodForRequest(httpRequest);
-        if (allowAnonymous && (method == HttpMethod.GET || method == HttpMethod.HEAD || method == HttpMethod.OPTIONS)) {
-            chain.doFilter(request, response);
             return;
         }
 
         PrincipalExtended pe = findUserAccount(httpRequest);
         if (pe == null) {
             // Check for bearer token
-            String authHeader = httpRequest.getHeader(HEADER_AUTHORIZATION);
-            if (authHeader != null && authHeader.startsWith(HEADER_START_BEARER)) {
-                String tokenString = authHeader.strip().substring(HEADER_START_BEARER.length());
+            String tokenString = findBearerToken(httpRequest.getHeader(HEADER_AUTHORIZATION));
+            if (tokenString != null) {
                 pe = Utils.checkLogin(config, tokenString);
                 if (pe == null) {
                     LOGGER.debug("Failed to extract token from header.");
                     throwHttpError(httpResponse, 403, "Authentication failed");
                     return;
-                } else {
-                    if (registerUserLocally) {
-                        databaseHandler.enureUserInUsertable(pe.getName(), pe.getRoles());
-                    }
-                    httpRequest.getSession(true).setAttribute(PrincipalExtended.class.getName(), pe);
-                    // TODO: Add some caching machanism so the full check is not done every time.
                 }
+                if (registerUserLocally) {
+                    databaseHandler.enureUserInUsertable(pe.getName(), pe.getRoles());
+                }
+                httpRequest.getSession(true).setAttribute(PrincipalExtended.class.getName(), pe);
 
             } else if (hasStateAndCode(httpRequest)) {
                 // We have a redirect back from the OIDC Server.
@@ -173,12 +164,14 @@ public class OidcFilter implements Filter {
                     throwHttpError(500, httpResponse);
                     return;
                 }
-                if (response instanceof AuthenticationErrorResponse) {
+                if (authResponse instanceof AuthenticationErrorResponse) {
                     // The OpenID provider returned an error
+                    LOGGER.info("OpenID provider returned an error: {}", ((AuthenticationErrorResponse) authResponse).getErrorObject());
                     throwHttpError(httpResponse, 403, "Authentication failed");
                     return;
                 }
-                if (!authResponse.getState().toString().equals(session.getAttribute(SESSION_KEY_STATE))) {
+                State responseState = authResponse.toSuccessResponse().getState();
+                if (responseState == null || !responseState.toString().equals(session.getAttribute(SESSION_KEY_STATE))) {
                     throwHttpError(httpResponse, 400, "Session state not correct.");
                     return;
                 }
@@ -187,6 +180,10 @@ public class OidcFilter implements Filter {
                 // Construct the code grant from the code obtained from the authz endpoint
                 // and the original callback URI used at the authz endpoint
                 URI origUri = recreateOriginalUri(httpRequest);
+                if (origUri == null) {
+                    throwHttpError(httpResponse, 400, "Failed to rebuild original request URI.");
+                    return;
+                }
                 LOGGER.info("Original URI: {}", origUri);
                 AuthorizationGrant codeGrant = new AuthorizationCodeGrant(code, origUri);
 
@@ -221,9 +218,8 @@ public class OidcFilter implements Filter {
                 }
 
                 OIDCTokenResponse successResponse = (OIDCTokenResponse) tokenResponse.toSuccessResponse();
-                // Get the ID and access token, the server may also return a refresh token
+                // Get the ID token, the server may also return an access and refresh token
                 JWT idToken = successResponse.getOIDCTokens().getIDToken();
-                AccessToken accessToken = successResponse.getOIDCTokens().getAccessToken();
                 pe = Utils.extractPrincipalFromToken(config, idToken);
                 if (pe == null) {
                     LOGGER.debug("Failed to extract token from response.");
@@ -237,6 +233,17 @@ public class OidcFilter implements Filter {
                     httpResponse.sendRedirect(origUri.toString());
                     return;
                 }
+
+            } else if (hasStateAndError(httpRequest)) {
+                // The OpenID provider redirected back with an error.
+                LOGGER.info("OpenID provider returned an error: {}", httpRequest.getParameter("error"));
+                throwHttpError(httpResponse, 403, "Authentication failed");
+                return;
+
+            } else if (allowAnonymous && isReadMethod(httpRequest)) {
+                // Anonymous read is allowed: pass the request through unauthenticated.
+                chain.doFilter(request, response);
+                return;
 
             } else {
                 // No bearer token, no login-in-progress: redirect to OIDC Server
@@ -271,6 +278,26 @@ public class OidcFilter implements Filter {
 
     private boolean hasStateAndCode(HttpServletRequest httpRequest) {
         return !StringHelper.isNullOrEmpty(httpRequest.getParameter("state")) && !StringHelper.isNullOrEmpty(httpRequest.getParameter("code"));
+    }
+
+    private boolean hasStateAndError(HttpServletRequest httpRequest) {
+        return !StringHelper.isNullOrEmpty(httpRequest.getParameter("state")) && !StringHelper.isNullOrEmpty(httpRequest.getParameter("error"));
+    }
+
+    private boolean isReadMethod(HttpServletRequest httpRequest) {
+        HttpMethod method = findMethodForRequest(httpRequest);
+        return method == HttpMethod.GET || method == HttpMethod.HEAD || method == HttpMethod.OPTIONS;
+    }
+
+    private String findBearerToken(String authHeader) {
+        if (StringHelper.isNullOrEmpty(authHeader)) {
+            return null;
+        }
+        String stripped = authHeader.strip();
+        if (StringUtils.startsWithIgnoreCase(stripped, HEADER_START_BEARER)) {
+            return stripped.substring(HEADER_START_BEARER.length()).strip();
+        }
+        return null;
     }
 
     private PrincipalExtended findUserAccount(HttpServletRequest httpRequest) {

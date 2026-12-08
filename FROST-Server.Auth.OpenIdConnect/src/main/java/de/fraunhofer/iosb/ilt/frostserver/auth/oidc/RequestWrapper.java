@@ -40,7 +40,7 @@ class RequestWrapper extends HttpServletRequestWrapper {
 
     @Override
     public boolean isUserInRole(String role) {
-        return userPrincipal.getRoles().contains(role);
+        return userPrincipal != null && userPrincipal.getRoles().contains(role);
     }
 
 }

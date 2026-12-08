@@ -43,25 +43,27 @@ deprecated `FROST-Server.Auth.Keycloak` provider.
 
 ## Phase 3 — OidcFilter correctness
 
-- [ ] Missing `return` after `throwHttpError(500, ...)` when `config == null`
+- [x] Missing `return` after `throwHttpError(500, ...)` when `config == null`
   (OidcFilter.java:138-141) — `throwHttpError` swallows IOException and
   returns normally, so execution continues into NPE.
-- [ ] `if (response instanceof AuthenticationErrorResponse)` tests the
+- [x] `if (response instanceof AuthenticationErrorResponse)` tests the
   ServletResponse instead of `authResponse` (OidcFilter.java:184) — dead
   branch; IdP error callbacks hit `toSuccessResponse()` →
   ClassCastException.
-- [ ] IdP error callbacks (`state` + `error`, no `code`) fall into the
+- [x] IdP error callbacks (`state` + `error`, no `code`) fall into the
   "start new auth request" branch → redirect loop between FROST and IdP.
   Detect them and answer with 403.
-- [ ] `allowAnonymousRead` short-circuit runs before authentication
+- [x] `allowAnonymousRead` short-circuit runs before authentication
   (OidcFilter.java:144): with anon-read enabled, GET/HEAD/OPTIONS skip auth
   even when a valid Bearer token is present. Reorder to Keycloak-filter
   behaviour: authenticate first (session/bearer), fall back to anonymous
   only for unauthenticated read requests.
-- [ ] Bearer header parsing: accept case-insensitive `Bearer` scheme and
+- [x] Bearer header parsing: accept case-insensitive `Bearer` scheme and
   strip whitespace around the token.
-- [ ] `RequestWrapper.isUserInRole` NPEs on null principal while
+- [x] `RequestWrapper.isUserInRole` NPEs on null principal while
   `getUserPrincipal` handles it — add the same null-guard.
+- [x] (extra) Null-guard `recreateOriginalUri` result before
+  `sendRedirect`; drop unused `accessToken` variable.
 
 ## Phase 4 — Security hardening
 
@@ -81,7 +83,7 @@ deprecated `FROST-Server.Auth.Keycloak` provider.
 - [ ] ROPC grant always uses `ClientSecretBasic` (Utils.java:451) even for
   public clients without a secret; the code flow handles the no-secret
   case — align.
-- [ ] Remove stale TODO at OidcFilter.java:165 (session caching *is*
+- [x] Remove stale TODO at OidcFilter.java:165 (session caching *is*
   implemented via the session attribute).
 
 ## Phase 5 — Utils / configuration robustness
