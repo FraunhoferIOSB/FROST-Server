@@ -107,7 +107,7 @@ public class OidcAuthProvider implements AuthProvider {
             return false;
         }
         if (registerUserLocally) {
-            databaseHandler.enureUserInUsertable(pe.getName(), pe.getRoles());
+            databaseHandler.ensureUserInUsertable(pe.getName(), pe.getRoles());
         }
 
         final UserClientInfo userInfo = userCaches.getOrCreateUserInfo(pe.getName());
