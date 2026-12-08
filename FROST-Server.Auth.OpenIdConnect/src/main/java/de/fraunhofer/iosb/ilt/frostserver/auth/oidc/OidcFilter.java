@@ -86,8 +86,11 @@ import org.slf4j.LoggerFactory;
 public class OidcFilter implements Filter {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(OidcFilter.class);
+    private static final String HEADER_ACCEPT = "Accept";
     private static final String HEADER_AUTHORIZATION = "Authorization";
     private static final String HEADER_START_BEARER = "Bearer ";
+    private static final String HEADER_WWW_AUTHENTICATE = "WWW-Authenticate";
+    private static final String ACCEPT_TEXT_HTML = "text/html";
     private static final String SESSION_KEY_STATE = "OidcFilter.state";
     private static final String SESSION_KEY_NONCE = "OidcFilter.nonce";
 
@@ -141,13 +144,19 @@ public class OidcFilter implements Filter {
                 pe = Utils.checkLogin(config, tokenString);
                 if (pe == null) {
                     LOGGER.debug("Failed to extract token from header.");
-                    throwHttpError(httpResponse, 403, "Authentication failed");
+                    httpResponse.setHeader(HEADER_WWW_AUTHENTICATE, "Bearer error=\"invalid_token\"");
+                    throwHttpError(httpResponse, 401, "Authentication failed");
                     return;
                 }
                 if (registerUserLocally) {
                     databaseHandler.ensureUserInUsertable(pe.getName(), pe.getRoles());
                 }
-                httpRequest.getSession(true).setAttribute(PrincipalExtended.class.getName(), pe);
+                // Only cache the principal in the session if the client has one;
+                // API clients with bearer tokens should not cause session creation.
+                final HttpSession session = httpRequest.getSession(false);
+                if (session != null) {
+                    session.setAttribute(PrincipalExtended.class.getName(), pe);
+                }
 
             } else if (hasStateAndCode(httpRequest)) {
                 // We have a redirect back from the OIDC Server.
@@ -258,7 +267,7 @@ public class OidcFilter implements Filter {
                 chain.doFilter(request, response);
                 return;
 
-            } else {
+            } else if (isBrowserRequest(httpRequest)) {
                 // No bearer token, no login-in-progress: redirect to OIDC Server
                 final HttpSession session = httpRequest.getSession(true);
                 ClientID clientID = new ClientID(config.getClientId());
@@ -285,6 +294,11 @@ public class OidcFilter implements Filter {
                         .build();
                 httpResponse.sendRedirect(authRequest.toURI().toString());
                 return;
+            } else {
+                // Not a browser request: return 401 so the client knows to authenticate.
+                httpResponse.setHeader(HEADER_WWW_AUTHENTICATE, "Bearer");
+                throwHttpError(httpResponse, 401, null);
+                return;
             }
         }
 
@@ -302,6 +316,11 @@ public class OidcFilter implements Filter {
     private boolean isReadMethod(HttpServletRequest httpRequest) {
         HttpMethod method = findMethodForRequest(httpRequest);
         return method == HttpMethod.GET || method == HttpMethod.HEAD || method == HttpMethod.OPTIONS;
+    }
+
+    private boolean isBrowserRequest(HttpServletRequest httpRequest) {
+        String acceptHeader = httpRequest.getHeader(HEADER_ACCEPT);
+        return acceptHeader != null && acceptHeader.contains(ACCEPT_TEXT_HTML);
     }
 
     private String findBearerToken(String authHeader) {
