@@ -41,17 +41,12 @@ import com.nimbusds.oauth2.sdk.TokenResponse;
 import com.nimbusds.oauth2.sdk.auth.ClientAuthentication;
 import com.nimbusds.oauth2.sdk.auth.ClientSecretBasic;
 import com.nimbusds.oauth2.sdk.auth.Secret;
-import com.nimbusds.oauth2.sdk.http.HTTPResponse;
 import com.nimbusds.oauth2.sdk.id.ClientID;
 import com.nimbusds.oauth2.sdk.id.Issuer;
-import com.nimbusds.oauth2.sdk.token.AccessToken;
 import com.nimbusds.openid.connect.sdk.Nonce;
 import com.nimbusds.openid.connect.sdk.OIDCScopeValue;
 import com.nimbusds.openid.connect.sdk.OIDCTokenResponse;
 import com.nimbusds.openid.connect.sdk.OIDCTokenResponseParser;
-import com.nimbusds.openid.connect.sdk.UserInfoRequest;
-import com.nimbusds.openid.connect.sdk.UserInfoResponse;
-import com.nimbusds.openid.connect.sdk.claims.UserInfo;
 import com.nimbusds.openid.connect.sdk.validators.IDTokenValidator;
 import de.fraunhofer.iosb.ilt.frostserver.model.CollectionsHelper;
 import de.fraunhofer.iosb.ilt.frostserver.settings.CoreSettings;
@@ -61,7 +56,6 @@ import de.fraunhofer.iosb.ilt.frostserver.util.user.PrincipalExtended;
 import de.fraunhofer.iosb.ilt.frostserver.util.user.UserData;
 import de.fraunhofer.iosb.ilt.settings.Settings;
 import java.io.IOException;
-import java.net.URI;
 import java.net.URL;
 import java.text.ParseException;
 import java.util.Arrays;
@@ -179,19 +173,26 @@ public class Utils {
         @JsonIgnore
         public Map<String, Object> otherAttributes;
 
+        /**
+         * Add the data from this Keycloak config to the given target. If the
+         * Well-Known OpenID config can not be loaded from the Keycloak
+         * server, null is returned, since a configuration without issuer and
+         * jwksUri is not usable.
+         *
+         * @param target The OidcConfiguration to add the data to.
+         * @return the target, or null if the configuration is not usable.
+         */
         public OidcConfiguration toOidcConfiguration(OidcConfiguration target) {
             if (target == null) {
                 target = new OidcConfiguration();
             }
             String wellKnownUrl = authServerUrl + "realms/" + realm + "/.well-known/openid-configuration";
             WellKnownOpenidConfig wellKnownConfig = getWellKnownConfig(wellKnownUrl);
-            if (wellKnownConfig != null) {
-                wellKnownConfig.toOidcConfiguration(target);
-            } else {
-                LOGGER.warn("Failed to load Well-Known OpenID config from KeyCloak at {}", wellKnownUrl);
-                target.setAuthEndpoint(authServerUrl + "realms/" + realm + "/protocol/openid-connect/auth")
-                        .setTokenEndpoint(authServerUrl + "realms/" + realm + "/protocol/openid-connect/token");
+            if (wellKnownConfig == null) {
+                LOGGER.error("Failed to load Well-Known OpenID config from KeyCloak at {}", wellKnownUrl);
+                return null;
             }
+            wellKnownConfig.toOidcConfiguration(target);
             if (hasSecret()) {
                 target.setClientSecret(getSecret());
             }
@@ -340,11 +341,16 @@ public class Utils {
         try (CloseableHttpClient client = HttpClients.createSystem()) {
             HttpGet httpGet = new HttpGet(configUrl);
             HttpResponse httpResponse = client.execute(httpGet);
+            final int statusCode = httpResponse.getStatusLine().getStatusCode();
+            if (statusCode < 200 || statusCode >= 300) {
+                LOGGER.error("Failed to fetch Well-Known OpenID config: {} {}", statusCode, configUrl);
+                return "";
+            }
             String configString = EntityUtils.toString(httpResponse.getEntity(), StringHelper.UTF8);
-            LOGGER.info("Fetched Keycloak config from server. Size {}", configString.length());
+            LOGGER.info("Fetched Well-Known OpenID config from server. Size {}", configString.length());
             return configString;
         } catch (IOException exc) {
-            LOGGER.error("Failed to read keycloak config file.", exc);
+            LOGGER.error("Failed to fetch Well-Known OpenID config.", exc);
             return "";
         }
     }
@@ -354,7 +360,7 @@ public class Utils {
         try {
             return SimpleJsonMapper.getSimpleObjectMapper().readValue(wellKnownConfigString, WellKnownOpenidConfig.class);
         } catch (JacksonException ex) {
-            LOGGER.error("Failed to parse KeyCloak config.", ex);
+            LOGGER.error("Failed to parse Well-Known OpenID config.", ex);
             return null;
         }
     }
@@ -380,6 +386,10 @@ public class Utils {
         if (!StringHelper.isNullOrEmpty(jwsAlgorithmName)) {
             jwsAlgorithm = JWSAlgorithm.parse(jwsAlgorithmName);
         }
+        if (StringHelper.isNullOrEmpty(usernamePath)) {
+            LOGGER.error("Setting {} may not be empty.", OidcSettings.TAG_OIDC_USERNAME_PATH);
+            return null;
+        }
 
         OidcConfiguration config = new OidcConfiguration()
                 .setClientSecret(clientSecret)
@@ -391,13 +401,17 @@ public class Utils {
                 .setClockSkewSeconds(settings.getInt(OidcSettings.TAG_OIDC_CLOCK_SKEW_SECONDS));
         KeycloakConfig keycloakConfig = getKeycloakConfig(settings);
         if (keycloakConfig != null) {
-            keycloakConfig.toOidcConfiguration(config);
+            if (keycloakConfig.toOidcConfiguration(config) == null) {
+                return null;
+            }
         } else if (!StringHelper.isNullOrEmpty(wellKnownUrl)) {
             String clientId = settings.get(OidcSettings.TAG_OIDC_CLIENT_ID);
             WellKnownOpenidConfig wellKnownConfig = getWellKnownConfig(wellKnownUrl);
-            if (wellKnownConfig != null) {
-                wellKnownConfig.toOidcConfiguration(config);
+            if (wellKnownConfig == null) {
+                LOGGER.error("Failed to load Well-Known OpenID config from {}", wellKnownUrl);
+                return null;
             }
+            wellKnownConfig.toOidcConfiguration(config);
             config.setClientId(clientId);
         } else {
             LOGGER.error("Failed to create configuration, no WellKnow OpenID-Connect url and no KeyCloak configuration found.");
@@ -412,9 +426,11 @@ public class Utils {
 
         String rolePathString = settings.get(OidcSettings.TAG_OIDC_ROLES_PATHS);
         String[] pathStrings = StringUtils.split(rolePathString, ',');
-        for (String pathString : pathStrings) {
-            String[] path = StringUtils.split(pathString, '/');
-            config.addRolePath(Arrays.asList(path));
+        if (pathStrings != null) {
+            for (String pathString : pathStrings) {
+                String[] path = StringUtils.split(pathString, '/');
+                config.addRolePath(Arrays.asList(path));
+            }
         }
         return config;
     }
@@ -541,43 +557,5 @@ public class Utils {
             return new PrincipalExtended(userName, roles.contains(config.getRoleAdmin()), roles);
         }
         return null;
-    }
-
-    public static void getUserInfo(OidcConfiguration config, AccessToken token) {
-        URI userInfoEndpoint = config.getUserinfoEndpointUri();
-
-        // Make the request
-        HTTPResponse httpResponse;
-        try {
-            httpResponse = new UserInfoRequest(userInfoEndpoint, token)
-                    .toHTTPRequest()
-                    .send();
-        } catch (IOException ex) {
-            LOGGER.error("Failed to fetch userinfo", ex);
-            return;
-        }
-
-        // Parse the response
-        UserInfoResponse userInfoResponse;
-        try {
-            userInfoResponse = UserInfoResponse.parse(httpResponse);
-        } catch (com.nimbusds.oauth2.sdk.ParseException ex) {
-            LOGGER.error("Failed to parse userinfo", ex);
-            return;
-        }
-
-        if (!userInfoResponse.indicatesSuccess()) {
-            // The request failed, e.g. due to invalid or expired token
-            LOGGER.debug("Failed to fetch user info: {} - {}",
-                    userInfoResponse.toErrorResponse().getErrorObject().getCode(),
-                    userInfoResponse.toErrorResponse().getErrorObject().getDescription());
-            return;
-        }
-
-        // Extract the claims
-        UserInfo userInfo = userInfoResponse.toSuccessResponse().getUserInfo();
-        System.out.println("Subject: " + userInfo.getSubject());
-        System.out.println("Email: " + userInfo.getEmailAddress());
-        System.out.println("Name: " + userInfo.getName());
     }
 }

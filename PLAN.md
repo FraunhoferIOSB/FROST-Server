@@ -92,15 +92,17 @@ deprecated `FROST-Server.Auth.Keycloak` provider.
 
 ## Phase 5 — Utils / configuration robustness
 
-- [ ] `createConfiguration` returns a half-initialised config (null
+- [x] `createConfiguration` returns a half-initialised config (null
   endpoints/issuer) when the well-known fetch or parse fails — return
-  `null` so callers fail cleanly.
-- [ ] Guard empty `oidc.usernamePath` / `oidc.rolesPaths` settings:
+  `null` so callers fail cleanly. (Also applies to the Keycloak-config
+  path: the hardcoded-endpoint fallback produced a config without issuer
+  and jwksUri, which can not validate tokens.)
+- [x] Guard empty `oidc.usernamePath` / `oidc.rolesPaths` settings:
   `Arrays.asList(StringUtils.split("", ...))` throws NPE.
-- [ ] `getWellKnownConfigFromServer`: check the HTTP status code (the
+- [x] `getWellKnownConfigFromServer`: check the HTTP status code (the
   Keycloak-config fetcher does) and fix the copy-paste "Fetched Keycloak
   config" log message.
-- [ ] Remove dead `getUserInfo` with `System.out.println` debug leftovers.
+- [x] Remove dead `getUserInfo` with `System.out.println` debug leftovers.
 
 ## Phase 6 — DatabaseHandler
 
