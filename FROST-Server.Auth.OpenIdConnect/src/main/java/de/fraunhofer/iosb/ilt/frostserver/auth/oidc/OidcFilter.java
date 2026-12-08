@@ -89,6 +89,7 @@ public class OidcFilter implements Filter {
     private static final String HEADER_AUTHORIZATION = "Authorization";
     private static final String HEADER_START_BEARER = "Bearer ";
     private static final String SESSION_KEY_STATE = "OidcFilter.state";
+    private static final String SESSION_KEY_NONCE = "OidcFilter.nonce";
 
     private boolean registerUserLocally;
     private boolean allowAnonymous;
@@ -175,6 +176,11 @@ public class OidcFilter implements Filter {
                     throwHttpError(httpResponse, 400, "Session state not correct.");
                     return;
                 }
+                String nonceString = (String) session.getAttribute(SESSION_KEY_NONCE);
+                if (nonceString == null) {
+                    throwHttpError(httpResponse, 400, "Session nonce not found.");
+                    return;
+                }
                 AuthorizationCode code = authResponse.toSuccessResponse().getAuthorizationCode();
 
                 // Construct the code grant from the code obtained from the authz endpoint
@@ -217,22 +223,29 @@ public class OidcFilter implements Filter {
                     return;
                 }
 
-                OIDCTokenResponse successResponse = (OIDCTokenResponse) tokenResponse.toSuccessResponse();
-                // Get the ID token, the server may also return an access and refresh token
-                JWT idToken = successResponse.getOIDCTokens().getIDToken();
-                pe = Utils.extractPrincipalFromToken(config, idToken);
-                if (pe == null) {
-                    LOGGER.debug("Failed to extract token from response.");
+                if (!(tokenResponse.toSuccessResponse() instanceof OIDCTokenResponse successResponse)) {
+                    LOGGER.error("Token endpoint did not return an OpenID-Connect token response.");
                     throwHttpError(httpResponse, 403, "Authentication failed");
                     return;
-                } else {
-                    if (registerUserLocally) {
-                        databaseHandler.enureUserInUsertable(pe.getName(), pe.getRoles());
-                    }
-                    httpRequest.getSession(true).setAttribute(PrincipalExtended.class.getName(), pe);
-                    httpResponse.sendRedirect(origUri.toString());
+                }
+                // Get the ID token, the server may also return an access and refresh token
+                JWT idToken = successResponse.getOIDCTokens().getIDToken();
+                pe = Utils.validateIdToken(config, idToken, new Nonce(nonceString));
+                if (pe == null) {
+                    LOGGER.debug("Failed to validate ID token from response.");
+                    throwHttpError(httpResponse, 403, "Authentication failed");
                     return;
                 }
+                if (registerUserLocally) {
+                    databaseHandler.enureUserInUsertable(pe.getName(), pe.getRoles());
+                }
+                // Clean up the login state and rotate the session id to prevent session fixation.
+                session.removeAttribute(SESSION_KEY_STATE);
+                session.removeAttribute(SESSION_KEY_NONCE);
+                session.setAttribute(PrincipalExtended.class.getName(), pe);
+                httpRequest.changeSessionId();
+                httpResponse.sendRedirect(origUri.toString());
+                return;
 
             } else if (hasStateAndError(httpRequest)) {
                 // The OpenID provider redirected back with an error.
@@ -257,6 +270,8 @@ public class OidcFilter implements Filter {
                 URI requestUri = createFullRequestUri(httpRequest);
                 // Generate nonce for the ID token
                 Nonce nonce = new Nonce();
+                // Store the nonce in the session, so it can be checked in the callback.
+                session.setAttribute(SESSION_KEY_NONCE, nonce.toString());
                 OIDCClaimsRequest claims = new OIDCClaimsRequest()
                         .withIDTokenClaimsRequest(
                                 new ClaimsSetRequest()

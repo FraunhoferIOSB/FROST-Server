@@ -78,6 +78,20 @@ public class OidcSettings extends ConfigProvider<OidcSettings> {
     @DefaultValue("sub")
     public static final String TAG_OIDC_USERNAME_PATH = "oidc.usernamePath";
 
+    /**
+     * The JWS algorithm the auth server uses to sign its tokens. For
+     * example: RS256, ES256, RS512.
+     */
+    @DefaultValue("RS256")
+    public static final String TAG_OIDC_JWS_ALGORITHM = "oidc.jwsAlgorithm";
+
+    /**
+     * The maximum clock skew, in seconds, allowed when validating the expiry
+     * and issue times of tokens.
+     */
+    @DefaultValueInt(30)
+    public static final String TAG_OIDC_CLOCK_SKEW_SECONDS = "oidc.clockSkewSeconds";
+
     @DefaultValueInt(10)
     public static final String TAG_MAX_CLIENTS_PER_USER = "maxClientsPerUser";
 

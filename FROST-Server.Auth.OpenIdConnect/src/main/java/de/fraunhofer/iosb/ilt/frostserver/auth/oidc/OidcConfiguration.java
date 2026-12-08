@@ -17,6 +17,7 @@
  */
 package de.fraunhofer.iosb.ilt.frostserver.auth.oidc;
 
+import com.nimbusds.jose.JWSAlgorithm;
 import de.fraunhofer.iosb.ilt.frostserver.util.StringHelper;
 import de.fraunhofer.iosb.ilt.frostserver.util.user.UserData;
 import java.net.MalformedURLException;
@@ -53,8 +54,20 @@ public class OidcConfiguration {
      */
     private String clientSecret;
 
+    /**
+     * The maximum clock skew, in seconds, allowed when validating the expiry
+     * and issue times of tokens.
+     */
+    private int clockSkewSeconds = 30;
+
     private String issuer;
     private String jwksUri;
+
+    /**
+     * The JWS algorithm the auth server uses to sign its tokens.
+     */
+    private JWSAlgorithm jwsAlgorithm = JWSAlgorithm.RS256;
+
     private String roleAdmin;
     private List<List<String>> rolePaths = new ArrayList<>();
     private int maxPassLength = UserData.MAX_PASSWORD_LENGTH;
@@ -108,12 +121,30 @@ public class OidcConfiguration {
         return this;
     }
 
+    public int getClockSkewSeconds() {
+        return clockSkewSeconds;
+    }
+
+    public OidcConfiguration setClockSkewSeconds(int clockSkewSeconds) {
+        this.clockSkewSeconds = clockSkewSeconds;
+        return this;
+    }
+
     public String getIssuer() {
         return issuer;
     }
 
     public OidcConfiguration setIssuer(String issuer) {
         this.issuer = issuer;
+        return this;
+    }
+
+    public JWSAlgorithm getJwsAlgorithm() {
+        return jwsAlgorithm;
+    }
+
+    public OidcConfiguration setJwsAlgorithm(JWSAlgorithm jwsAlgorithm) {
+        this.jwsAlgorithm = jwsAlgorithm;
         return this;
     }
 

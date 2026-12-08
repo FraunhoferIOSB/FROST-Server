@@ -67,24 +67,28 @@ deprecated `FROST-Server.Auth.Keycloak` provider.
 
 ## Phase 4 — Security hardening
 
-- [ ] Auth-code flow: the ID token from the token endpoint is passed to
+- [x] Auth-code flow: the ID token from the token endpoint is passed to
   `extractPrincipalFromToken` without any validation (no signature, issuer,
   audience, expiry check) and the nonce sent in the auth request is never
   verified in the callback. Validate the ID token with `IDTokenValidator`
-  and check the nonce.
-- [ ] Remove `SESSION_KEY_STATE` from the session after use; rotate the
+  and check the nonce. (The ROPC grant now validates its ID token too.)
+- [x] Remove `SESSION_KEY_STATE` from the session after use; rotate the
   session id after successful login (`changeSessionId`) to prevent session
   fixation.
-- [ ] `JWSAlgorithm.RS256` is hardcoded in `Utils.checkLogin`
+- [x] `JWSAlgorithm.RS256` is hardcoded in `Utils.checkLogin`
   (Utils.java:423) — make the accepted algorithm(s) configurable, default
-  RS256.
-- [ ] Add configurable clock-skew tolerance to the `IDTokenValidator`
+  RS256. (New setting `oidc.jwsAlgorithm`.)
+- [x] Add configurable clock-skew tolerance to the `IDTokenValidator`
   (default 0 rejects tokens on minor clock drift between FROST and IdP).
-- [ ] ROPC grant always uses `ClientSecretBasic` (Utils.java:451) even for
+  (New setting `oidc.clockSkewSeconds`, default 30.)
+- [x] ROPC grant always uses `ClientSecretBasic` (Utils.java:451) even for
   public clients without a secret; the code flow handles the no-secret
   case — align.
 - [x] Remove stale TODO at OidcFilter.java:165 (session caching *is*
   implemented via the session attribute).
+- [x] (extra) Safe-cast the token response to `OIDCTokenResponse` in both
+  the filter and the ROPC grant, instead of a blind cast that throws
+  ClassCastException on non-compliant servers.
 
 ## Phase 5 — Utils / configuration robustness
 
