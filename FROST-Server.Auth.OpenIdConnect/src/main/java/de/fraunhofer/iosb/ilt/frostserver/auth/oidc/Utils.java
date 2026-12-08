@@ -45,6 +45,7 @@ import com.nimbusds.oauth2.sdk.http.HTTPResponse;
 import com.nimbusds.oauth2.sdk.id.ClientID;
 import com.nimbusds.oauth2.sdk.id.Issuer;
 import com.nimbusds.oauth2.sdk.token.AccessToken;
+import com.nimbusds.openid.connect.sdk.Nonce;
 import com.nimbusds.openid.connect.sdk.OIDCScopeValue;
 import com.nimbusds.openid.connect.sdk.OIDCTokenResponse;
 import com.nimbusds.openid.connect.sdk.OIDCTokenResponseParser;
@@ -374,13 +375,20 @@ public class Utils {
         String wellKnownUrl = settings.get(OidcSettings.TAG_OIDC_WELL_KNOWN_CONFIGURATION_URL);
         String clientSecret = settings.get(OidcSettings.TAG_OIDC_CLIENT_SECRET);
         String usernamePath = settings.get(OidcSettings.TAG_OIDC_USERNAME_PATH);
+        String jwsAlgorithmName = settings.get(OidcSettings.TAG_OIDC_JWS_ALGORITHM);
+        JWSAlgorithm jwsAlgorithm = JWSAlgorithm.RS256;
+        if (!StringHelper.isNullOrEmpty(jwsAlgorithmName)) {
+            jwsAlgorithm = JWSAlgorithm.parse(jwsAlgorithmName);
+        }
 
         OidcConfiguration config = new OidcConfiguration()
                 .setClientSecret(clientSecret)
                 .setRoleAdmin(roleAdmin)
                 .setUsernamePath(Arrays.asList(StringUtils.split(usernamePath, '/')))
                 .setMaxNameLength(settings.getInt(OidcSettings.TAG_MAX_USERNAME_LENGTH))
-                .setMaxPassLength(settings.getInt(OidcSettings.TAG_MAX_PASSWORD_LENGTH));
+                .setMaxPassLength(settings.getInt(OidcSettings.TAG_MAX_PASSWORD_LENGTH))
+                .setJwsAlgorithm(jwsAlgorithm)
+                .setClockSkewSeconds(settings.getInt(OidcSettings.TAG_OIDC_CLOCK_SKEW_SECONDS));
         KeycloakConfig keycloakConfig = getKeycloakConfig(settings);
         if (keycloakConfig != null) {
             keycloakConfig.toOidcConfiguration(config);
@@ -411,20 +419,51 @@ public class Utils {
         return config;
     }
 
+    /**
+     * Check the given bearer token, and return the PrincipalExtended for
+     * the user it belongs to. The token is validated against the auth server,
+     * using the bearerTokenAudience as the expected audience.
+     *
+     * @param config The OidcConfiguration to use.
+     * @param token The bearer token to check.
+     * @return the PrincipalExtended, or null if the token is not valid.
+     */
     public static PrincipalExtended checkLogin(OidcConfiguration config, String token) {
         try {
             JWT idToken = JWTParser.parse(token);
+            return validateToken(config, idToken, new ClientID(config.getBearerTokenAudience()), null);
+        } catch (ParseException ex) {
+            LOGGER.info("Failed to parse token", ex);
+        }
+        return null;
+    }
 
+    /**
+     * Validate the given ID token, that was received from the token endpoint.
+     * The expected audience is the clientId, and if the given nonce is not
+     * null it must match the nonce in the token.
+     *
+     * @param config The OidcConfiguration to use.
+     * @param idToken The ID token to validate.
+     * @param nonce The nonce that was sent in the authentication request. May
+     * be null.
+     * @return the PrincipalExtended, or null if the token is not valid.
+     */
+    public static PrincipalExtended validateIdToken(OidcConfiguration config, JWT idToken, Nonce nonce) {
+        return validateToken(config, idToken, new ClientID(config.getClientId()), nonce);
+    }
+
+    private static PrincipalExtended validateToken(OidcConfiguration config, JWT idToken, ClientID audience, Nonce nonce) {
+        try {
             // The required parameters
             Issuer iss = new Issuer(config.getIssuer());
-            ClientID clientID = new ClientID(config.getBearerTokenAudience());
-            JWSAlgorithm jwsAlg = JWSAlgorithm.RS256;
             URL jwkSetURL = config.getJwksUrl();
 
             // Create validator for signed ID tokens
-            IDTokenValidator validator = new IDTokenValidator(iss, clientID, jwsAlg, jwkSetURL);
+            IDTokenValidator validator = new IDTokenValidator(iss, audience, config.getJwsAlgorithm(), jwkSetURL);
+            validator.setMaxClockSkew(config.getClockSkewSeconds());
             try {
-                validator.validate(idToken, null);
+                validator.validate(idToken, nonce);
             } catch (BadJOSEException ex) {
                 LOGGER.error("Invalid token", ex);
                 return null;
@@ -432,9 +471,9 @@ public class Utils {
                 LOGGER.error("Failed to process token", ex);
                 return null;
             }
-            return Utils.extractPrincipalFromToken(config, idToken);
-        } catch (RuntimeException | ParseException ex) {
-            LOGGER.info("Failed to parse token", ex);
+            return extractPrincipalFromToken(config, idToken);
+        } catch (RuntimeException ex) {
+            LOGGER.info("Failed to validate token", ex);
         }
         return null;
     }
@@ -445,13 +484,18 @@ public class Utils {
 
         // The credentials to authenticate the client at the token endpoint
         ClientID clientID = new ClientID(config.getClientId());
-        Secret clientSecret = new Secret(config.getClientSecret());
-        ClientAuthentication clientAuth = new ClientSecretBasic(clientID, clientSecret);
 
         // The request scope for the token
         Scope scope = new Scope(OIDCScopeValue.OPENID);
         // Make the token request
-        TokenRequest request = new TokenRequest(config.getTokenEndpointUri(), clientAuth, passwordGrant, scope);
+        TokenRequest request;
+        if (config.hasClientSecret()) {
+            ClientAuthentication clientAuth = new ClientSecretBasic(clientID, new Secret(config.getClientSecret()));
+            request = new TokenRequest(config.getTokenEndpointUri(), clientAuth, passwordGrant, scope);
+        } else {
+            // Public client: no secret, send the client id only.
+            request = new TokenRequest(config.getTokenEndpointUri(), clientID, passwordGrant, scope);
+        }
 
         TokenResponse tokenResponse;
         try {
@@ -468,10 +512,13 @@ public class Utils {
             return null;
         }
 
-        OIDCTokenResponse successResponse = (OIDCTokenResponse) tokenResponse.toSuccessResponse();
-        // Get the ID and access token, the server may also return a refresh token
+        if (!(tokenResponse.toSuccessResponse() instanceof OIDCTokenResponse successResponse)) {
+            LOGGER.error("Token endpoint did not return an OpenID-Connect token response.");
+            return null;
+        }
+        // Get the ID token, the server may also return an access and refresh token
         JWT idToken = successResponse.getOIDCTokens().getIDToken();
-        return Utils.extractPrincipalFromToken(config, idToken);
+        return validateIdToken(config, idToken, null);
     }
 
     public static PrincipalExtended extractPrincipalFromToken(OidcConfiguration config, JWT idToken) {
