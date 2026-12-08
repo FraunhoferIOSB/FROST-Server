@@ -145,7 +145,7 @@ public class OidcFilter implements Filter {
                     return;
                 }
                 if (registerUserLocally) {
-                    databaseHandler.enureUserInUsertable(pe.getName(), pe.getRoles());
+                    databaseHandler.ensureUserInUsertable(pe.getName(), pe.getRoles());
                 }
                 httpRequest.getSession(true).setAttribute(PrincipalExtended.class.getName(), pe);
 
@@ -237,7 +237,7 @@ public class OidcFilter implements Filter {
                     return;
                 }
                 if (registerUserLocally) {
-                    databaseHandler.enureUserInUsertable(pe.getName(), pe.getRoles());
+                    databaseHandler.ensureUserInUsertable(pe.getName(), pe.getRoles());
                 }
                 // Clean up the login state and rotate the session id to prevent session fixation.
                 session.removeAttribute(SESSION_KEY_STATE);

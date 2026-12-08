@@ -106,12 +106,13 @@ deprecated `FROST-Server.Auth.Keycloak` provider.
 
 ## Phase 6 — DatabaseHandler
 
-- [ ] Fix thread-safety: `seenUsers` is a plain `LinkedHashMap` mutated
+- [x] Fix thread-safety: `seenUsers` is a plain `LinkedHashMap` mutated
   concurrently by request threads and the cleanup thread — synchronize
-  access (including the cleanup iteration).
-- [ ] Fix javadoc: "Database handler for the keycloak auth provider" →
+  access (including the cleanup iteration). The lock is only held for map
+  operations, not during database calls.
+- [x] Fix javadoc: "Database handler for the keycloak auth provider" →
   OpenID-Connect.
-- [ ] Rename `enureUserInUsertable` → `ensureUserInUsertable` (OIDC module
+- [x] Rename `enureUserInUsertable` → `ensureUserInUsertable` (OIDC module
   only; update call sites in `OidcAuthProvider` and `OidcFilter`).
 
 ## Phase 7 — Integration, docs, tests

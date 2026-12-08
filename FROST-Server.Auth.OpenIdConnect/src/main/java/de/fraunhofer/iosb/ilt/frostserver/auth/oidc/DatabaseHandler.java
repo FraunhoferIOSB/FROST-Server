@@ -43,7 +43,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Database handler for the keycloak auth provider.
+ * Database handler for the OpenID-Connect auth provider.
  */
 public class DatabaseHandler {
 
@@ -107,27 +107,44 @@ public class DatabaseHandler {
      * @param username the username
      * @param roles the roles the user has.
      */
-    public void enureUserInUsertable(String username, Set<String> roles) {
+    public void ensureUserInUsertable(String username, Set<String> roles) {
         startCleanupThread();
+        if (seenUserRecently(username)) {
+            return;
+        }
+        LOGGER.info("Decoding roles for user {}", username);
+        try (final ConnectionWrapper connectionProvider = new ConnectionWrapper(authSettings, connectionUrl)) {
+            final DSLContext dslContext = DSL.using(connectionProvider.get(), SQLDialect.POSTGRES);
+            userRoleDecoder.decodeUserRoles(username, roles, dslContext);
+            registerSeenUser(username);
+        } catch (SQLException | RuntimeException exc) {
+            LOGGER.error("Failed to register user locally.", exc);
+        }
+    }
+
+    /**
+     * Check if the user was seen recently. Removes the user from the seen
+     * list if the user timed out.
+     *
+     * @param username the username to check.
+     * @return true if the user was seen recently, false otherwise.
+     */
+    private synchronized boolean seenUserRecently(String username) {
         SeenUser user = seenUsers.get(username);
         Instant now = Instant.now();
         if (user != null && user.expire.isAfter(now)) {
             LOGGER.debug("Already seen user {}", username);
-            return;
+            return true;
         }
         if (user != null) {
             LOGGER.debug("User {} timed out", username);
             seenUsers.remove(username);
         }
+        return false;
+    }
 
-        LOGGER.info("Decoding roles for user {}", username);
-        try (final ConnectionWrapper connectionProvider = new ConnectionWrapper(authSettings, connectionUrl)) {
-            final DSLContext dslContext = DSL.using(connectionProvider.get(), SQLDialect.POSTGRES);
-            userRoleDecoder.decodeUserRoles(username, roles, dslContext);
-            seenUsers.put(username, new SeenUser(username, lifetime));
-        } catch (SQLException | RuntimeException exc) {
-            LOGGER.error("Failed to register user locally.", exc);
-        }
+    private synchronized void registerSeenUser(String username) {
+        seenUsers.put(username, new SeenUser(username, lifetime));
     }
 
     private void startCleanupThread() {
@@ -155,7 +172,7 @@ public class DatabaseHandler {
         }
     }
 
-    private void cleanUserCache() {
+    private synchronized void cleanUserCache() {
         Instant now = Instant.now();
         for (Iterator<SeenUser> it = seenUsers.values().iterator(); it.hasNext();) {
             SeenUser user = it.next();
