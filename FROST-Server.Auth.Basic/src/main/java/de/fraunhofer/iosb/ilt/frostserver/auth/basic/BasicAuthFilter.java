@@ -136,6 +136,9 @@ public class BasicAuthFilter implements Filter {
         if (userData == USER_DATA_NO_USER) {
             if (allowAnonymous) {
                 chain.doFilter(new RequestWrapper(request, PrincipalExtended.ANONYMOUS_PRINCIPAL), response);
+                if (response.getStatus() == 401) {
+                    response.addHeader(AUTHORIZATION_REQUIRED_HEADER, authHeaderValue);
+                }
             } else {
                 throwAuthRequired(response);
             }
