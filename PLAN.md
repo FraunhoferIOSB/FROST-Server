@@ -26,19 +26,19 @@ deprecated `FROST-Server.Auth.Keycloak` provider.
 
 ## Phase 2 — OidcAuthProvider (MQTT path) correctness
 
-- [ ] `isValidUser` ends with `return false;` — must return `true` after
+- [x] `isValidUser` ends with `return false;` — must return `true` after
   successful validation/registration (OidcAuthProvider.java:133). Currently
   every MQTT login fails.
-- [ ] NPE in the token branch: `pe.getName()` is called before the
+- [x] NPE in the token branch: `pe.getName()` is called before the
   `pe == null` check (OidcAuthProvider.java:108) — invalid tokens throw NPE
   instead of returning `false`.
-- [ ] `maxClientsPerUser` is read in `init` but never applied — call
+- [x] `maxClientsPerUser` is read in `init` but never applied — call
   `userCaches.setMaxClientsPerUser(...)` (Keycloak provider does this).
   Without it `UserCaches` keeps `0` and `UserClientInfo.addClientId` evicts
   every clientId immediately.
-- [ ] Remove dead code: `CLIENTMAP`, `Client` inner class,
+- [x] Remove dead code: `CLIENTMAP`, `Client` inner class,
   `clientMapCleanup` (write-only, never read).
-- [ ] Return `InitResult.INIT_FAILED` when `Utils.createConfiguration`
+- [x] Return `InitResult.INIT_FAILED` when `Utils.createConfiguration`
   returns `null` instead of `INIT_OK` with a broken config.
 
 ## Phase 3 — OidcFilter correctness
