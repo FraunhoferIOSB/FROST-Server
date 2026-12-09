@@ -145,6 +145,16 @@ The BasicAuthProvider has the following specific settings:
 
 ### Settings for the auth provider class `KeycloakAuthProvider`
 
+**This provider is deprecated** and will be removed in a future version; use the
+[OidcAuthProvider](#settings-for-the-auth-provider-class-oidcauthprovider) instead.
+It understands the same configuration options, so switching is a matter of
+changing the `auth.provider` setting. When the Keycloak auth provider module is
+no longer on the class path, old settings are migrated automatically at
+startup: `auth.provider` is changed to the OidcAuthProvider,
+`auth.oidc.bearerTokenAudience` is set to `account` (the audience Keycloak puts
+in its access tokens), and `auth.userRoleDecoderClass` is changed from the
+Keycloak to the OpenID-Connect UserRoleDecoderDflt, if it was set explicitly.
+
 Keycloak requires a JSON config file. The contents of this file are provided by the Keycloak server.
 There are three ways to pass this configuration to FROST:
 
@@ -183,7 +193,7 @@ It supports the OpenID-Connect Authorization Code Flow for browsers, Bearer toke
 
 The provider can be configured in two ways:
 
-* using a Keycloak JSON config file, with the same `keycloakConfig`, `keycloakConfigFile`, `keycloakConfigUrl` and `keycloakConfigSecret` options as the KeycloakAuthProvider, for easy migration,
+* using a Keycloak JSON config file, with the same `keycloakConfig`, `keycloakConfigFile`, `keycloakConfigUrl` and `keycloakConfigSecret` options as the KeycloakAuthProvider, for easy migration. The `principal-attribute` option of the Keycloak config file is honoured: it overrides `auth.oidc.usernamePath`, just like the Keycloak client did,
 * or using any OpenID-Connect server, by setting the option `oidc.wellKnownConfigUrl` to the well-known configuration URL of the server, for example: `https://keycloak.example.com/realms/[realm]/.well-known/openid-configuration`.
 
 * **auth.keycloakConfig:** Default: empty  
@@ -205,9 +215,9 @@ The provider can be configured in two ways:
   The secret belonging to the client id. Leave empty for public clients.
 * **auth.oidc.usernamePath:** Default: `sub`  
   The path in the token where the user name is found.
-* **auth.oidc.rolesPaths:** Default: `resource_access/frost-server/roles,realm_access/roles`  
+* **auth.oidc.rolesPaths:** Default: `resource_access/[clientId]/roles,realm_access/roles`  
   A comma separated list of paths in the token where the roles of the user are found.
-* **auth.oidc.bearerTokenAudience:** Default: the client id  
+* **auth.oidc.bearerTokenAudience:** Default: the client id; `account` when configured with a Keycloak JSON config file  
   The audience that Bearer tokens must have. If your auth server puts a different audience in the tokens it hands out, configure it here.
 * **auth.oidc.jwsAlgorithm:** Default: `RS256`  
   The algorithm the auth server uses to sign its tokens, for example `RS256`, `ES256` or `RS512`.
@@ -227,7 +237,7 @@ The provider can be configured in two ways:
 
 The MQTT login procedure requires a username, also when logging in with a token. The OidcAuthProvider handles this as follows:
 
-* If the password is longer than 50 characters, it is assumed to be a token. The token is validated and the username is taken from the token. The username given by the client must match the username in the token, otherwise the login is rejected. This stops a client from pairing its own token with the username of another client.
+* If the password is longer than 50 characters, it is assumed to be a token. The token is validated and the username is taken from the token; the username given by the client is ignored, since the token already identifies the user.
 * Otherwise the username and password are checked with the auth server, using the Resource Owner Password Credentials grant. The username given by the client is used as the principal name, since the auth server validated exactly this username/password pair. Note that if the auth server normalises usernames, for example lower-cases them or allows e-mail aliases, the same user can end up with several principal names in FROST-Server. The roles always come from the token, so a client can never get roles other than its own.
 
 

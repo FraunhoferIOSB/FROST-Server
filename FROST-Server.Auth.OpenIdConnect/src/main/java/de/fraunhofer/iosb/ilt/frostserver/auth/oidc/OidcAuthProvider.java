@@ -93,10 +93,9 @@ public class OidcAuthProvider implements AuthProvider {
      * which always send a username together with the password.
      *
      * If the password is longer than 50 characters it is assumed to be a
-     * token: the token is validated, the principal name is taken from the
-     * token, and the given username must match that name, else the login
-     * is rejected. This stops a client from pairing its own token with
-     * the username of another client.
+     * token: the token is validated and the principal name is taken from
+     * the token. The given username is ignored, since the MQTT protocol
+     * requires a username but the token already identifies the user.
      *
      * Otherwise the username and password are checked with the auth
      * server, using the Resource Owner Password Credentials grant. Since
@@ -124,8 +123,7 @@ public class OidcAuthProvider implements AuthProvider {
                 return false;
             }
             if (!Strings.CS.equals(username, pe.getName())) {
-                LOGGER.info("Username {} does not match sub {}", username, pe.getName());
-                return false;
+                LOGGER.debug("Username {} does not match the name in the token ({}); using the name from the token.", username, pe.getName());
             }
         } else {
             pe = Utils.checkLogin(config, username, password);
