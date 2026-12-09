@@ -159,6 +159,9 @@ public class Utils {
 
         public Credentials credentials;
 
+        @JsonProperty("principal-attribute")
+        public String principalAttribute;
+
         @JsonProperty("public-client")
         public boolean publicClient;
 
@@ -187,6 +190,10 @@ public class Utils {
             if (target == null) {
                 target = new OidcConfiguration();
             }
+            if (StringHelper.isNullOrEmpty(resource)) {
+                LOGGER.error("KeyCloak config is missing the resource (client id); configuration is not usable.");
+                return null;
+            }
             String wellKnownUrl = authServerUrl + "realms/" + realm + "/.well-known/openid-configuration";
             WellKnownOpenidConfig wellKnownConfig = getWellKnownConfig(wellKnownUrl);
             if (wellKnownConfig == null) {
@@ -196,6 +203,16 @@ public class Utils {
             wellKnownConfig.toOidcConfiguration(target);
             if (hasSecret()) {
                 target.setClientSecret(getSecret());
+            }
+            if (!StringHelper.isNullOrEmpty(principalAttribute)) {
+                // The Keycloak adapter uses the principal-attribute from the
+                // Keycloak config as the principal name; mirror that so
+                // migrated setups keep the same principal names.
+                target.setUsernamePath(Arrays.asList(StringUtils.split(principalAttribute, '/')));
+            }
+            if (StringHelper.isNullOrEmpty(target.getBearerTokenAudience())) {
+                // Keycloak access tokens carry "account" as audience.
+                target.setBearerTokenAudience("account");
             }
             return target.setClientId(resource);
         }
@@ -407,6 +424,10 @@ public class Utils {
             }
         } else if (!StringHelper.isNullOrEmpty(wellKnownUrl)) {
             String clientId = settings.get(OidcSettings.TAG_OIDC_CLIENT_ID);
+            if (StringHelper.isNullOrEmpty(clientId)) {
+                LOGGER.error("Setting {} may not be empty when using {}.", OidcSettings.TAG_OIDC_CLIENT_ID, OidcSettings.TAG_OIDC_WELL_KNOWN_CONFIGURATION_URL);
+                return null;
+            }
             WellKnownOpenidConfig wellKnownConfig = getWellKnownConfig(wellKnownUrl);
             if (wellKnownConfig == null) {
                 LOGGER.error("Failed to load Well-Known OpenID config from {}", wellKnownUrl);
@@ -419,13 +440,19 @@ public class Utils {
             return null;
         }
 
-        if (StringHelper.isNullOrEmpty(bearerTokenAudience)) {
-            config.setBearerTokenAudience(config.getClientId());
-        } else {
+        if (!StringHelper.isNullOrEmpty(bearerTokenAudience)) {
+            // An explicitly configured audience always wins.
             config.setBearerTokenAudience(bearerTokenAudience);
+        } else if (StringHelper.isNullOrEmpty(config.getBearerTokenAudience())) {
+            // Default: tokens must be intended for our client id.
+            config.setBearerTokenAudience(config.getClientId());
         }
 
         String rolePathString = settings.get(OidcSettings.TAG_OIDC_ROLES_PATHS);
+        if (StringHelper.isNullOrEmpty(rolePathString)) {
+            // Default: the resource roles for our client id, plus the realm roles.
+            rolePathString = "resource_access/" + config.getClientId() + "/roles,realm_access/roles";
+        }
         String[] pathStrings = StringUtils.split(rolePathString, ',');
         if (pathStrings != null) {
             for (String pathString : pathStrings) {

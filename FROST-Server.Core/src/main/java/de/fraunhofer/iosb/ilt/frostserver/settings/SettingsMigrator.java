@@ -17,6 +17,7 @@
  */
 package de.fraunhofer.iosb.ilt.frostserver.settings;
 
+import static de.fraunhofer.iosb.ilt.frostserver.settings.CoreSettings.PREFIX_AUTH;
 import static de.fraunhofer.iosb.ilt.frostserver.settings.CoreSettings.PREFIX_PERSISTENCE;
 import static de.fraunhofer.iosb.ilt.frostserver.settings.CoreSettings.PREFIX_PLUGINS;
 
@@ -37,6 +38,11 @@ import org.slf4j.LoggerFactory;
 public class SettingsMigrator {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(SettingsMigrator.class.getName());
+
+    private static final String CLASS_KEYCLOAK_AUTH_PROVIDER = "de.fraunhofer.iosb.ilt.frostserver.auth.keycloak.KeycloakAuthProvider";
+    private static final String CLASS_OIDC_AUTH_PROVIDER = "de.fraunhofer.iosb.ilt.frostserver.auth.oidc.OidcAuthProvider";
+    private static final String CLASS_KEYCLOAK_ROLE_DECODER = "de.fraunhofer.iosb.ilt.frostserver.auth.keycloak.UserRoleDecoderDflt";
+    private static final String CLASS_OIDC_ROLE_DECODER = "de.fraunhofer.iosb.ilt.frostserver.auth.oidc.UserRoleDecoderDflt";
 
     private final Map<String, Map<String, ReplaceList>> valueChanges = new HashMap<>();
     private final Map<String, String> keyChanges = new HashMap<>();
@@ -78,6 +84,29 @@ public class SettingsMigrator {
             }
             return oldValue;
         });
+
+        // Migrate old Keycloak auth provider settings to the OpenID-Connect
+        // provider. These rules only activate when the Keycloak module is no
+        // longer on the classpath; while it is present, configurations that
+        // deliberately use the Keycloak provider are left alone.
+        final String keyAuthProvider = PREFIX_AUTH + CoreSettings.TAG_AUTH_PROVIDER;
+        final String keyUserRoleDecoderClass = PREFIX_AUTH + "userRoleDecoderClass";
+        if (!classExists(CLASS_KEYCLOAK_AUTH_PROVIDER)) {
+            ReplaceList oidcAuthProvider = ReplaceList.make()
+                    .put(keyAuthProvider, CLASS_OIDC_AUTH_PROVIDER)
+                    .put(PREFIX_AUTH + "oidc.bearerTokenAudience", "account");
+            getReplaceValue(keyAuthProvider).put(CLASS_KEYCLOAK_AUTH_PROVIDER, oidcAuthProvider);
+            getReplaceValue(keyUserRoleDecoderClass).put(CLASS_KEYCLOAK_ROLE_DECODER, ReplaceList.make().put(keyUserRoleDecoderClass, CLASS_OIDC_ROLE_DECODER));
+        }
+    }
+
+    private static boolean classExists(String className) {
+        try {
+            Class.forName(className, false, SettingsMigrator.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException ex) {
+            return false;
+        }
     }
 
     public void migrateOldSettings(Properties properties) {

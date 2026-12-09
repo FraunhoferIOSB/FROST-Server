@@ -148,3 +148,63 @@ deprecated `FROST-Server.Auth.Keycloak` provider.
   All six OIDC test classes pass (134 tests), and the Keycloak test
   classes still pass (134 tests, including the previously stale
   `FineGrainedAuthTestsKeycloak11` stats).
+
+## Phase 9 — Drop-in replacement for KeycloakAuthProvider
+
+Goal: common KeycloakAuthProvider setups keep working unchanged when the
+Keycloak module is removed, using `SettingsMigrator` for the config and
+code fixes for the behavioural gaps.
+
+Decisions:
+
+- The migration rules only fire when the old class is no longer on the
+  classpath (`Class.forName` guard). While the Keycloak module still
+  exists, deliberate users — and the Keycloak test suites, which configure
+  `auth.provider=KeycloakAuthProvider` — are left alone; the rules
+  activate automatically the moment the module is removed.
+- keycloak.json `principal-attribute` overrides `oidc.usernamePath`
+  (matches the adapter's precedence, so principal names — and with
+  `registerUserLocally` the users-table rows — stay identical).
+- Configs sourced from a Keycloak JSON default `bearerTokenAudience` to
+  `account` (Keycloak access tokens carry `aud:"account"`); an explicit
+  `auth.oidc.bearerTokenAudience` always wins; generic well-known-URL
+  setups keep the strict default (the client id).
+- Drop the MQTT token cross-check: in that branch the principal name is
+  taken from the token anyway, so the check added fail-safety, not
+  security. Old MQTT clients that send a username that differs from the
+  token now connect as the token's user instead of being rejected.
+
+Tasks:
+
+- [x] `SettingsMigrator`: rule `auth.provider` =
+  `...auth.keycloak.KeycloakAuthProvider` → `...auth.oidc.OidcAuthProvider`
+  + `auth.oidc.bearerTokenAudience=account`, guarded by class presence.
+- [x] `SettingsMigrator`: rule `auth.userRoleDecoderClass` =
+  `...auth.keycloak.UserRoleDecoderDflt` → `...auth.oidc.UserRoleDecoderDflt`,
+  same guard.
+- [x] `Utils.KeycloakConfig`: parse `principal-attribute`; map it to
+  `usernamePath` in `toOidcConfiguration`.
+- [x] `Utils.KeycloakConfig.toOidcConfiguration`: default
+  `bearerTokenAudience` to `account` (explicit setting wins; generic
+  fallback stays the client id).
+- [x] `Utils.createConfiguration`: require a non-empty client id for the
+  well-known-URL path (currently silently produces an unusable config).
+- [x] `Utils.createConfiguration` + `OidcSettings`: default `rolesPaths`
+  computed as `resource_access/[clientId]/roles,realm_access/roles` when
+  not explicitly set — no more hardcoded `frost-server`.
+- [x] `OidcAuthProvider.isValidUser`: drop the MQTT token cross-check
+  (debug-log the ignored username); update the javadoc.
+- [x] Unit test for the new `SettingsMigrator` rules in
+  `FROST-Server.Core`.
+- [x] Docs (`docs/settings/auth.md`): update the MQTT section, the
+  `bearerTokenAudience`/`rolesPaths` defaults, document
+  `principal-attribute` support and the automatic migration.
+- [x] Verify: spotless, build, OIDC + Keycloak `f01auth` suites green
+  (Keycloak tests must still run the Keycloak provider).
+
+Note on the `f01auth` stats tests: the expected request counts are
+calibrated for the full-suite run; when running individual test classes
+(or subsets) the counts differ, because servers are re-used between test
+classes. In subset runs the `stats` test of the `FineGrainedAuthTests*11`
+classes reports one GET more (215 instead of 214) — this is expected and
+the committed values must not be "fixed" to match subset runs.

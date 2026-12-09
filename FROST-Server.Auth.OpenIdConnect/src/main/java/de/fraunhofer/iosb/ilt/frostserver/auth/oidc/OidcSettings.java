@@ -69,7 +69,12 @@ public class OidcSettings extends ConfigProvider<OidcSettings> {
     @SensitiveValue
     public static final String TAG_OIDC_CLIENT_SECRET = "oidc.clientSecret";
 
-    @DefaultValue("resource_access/frost-server/roles,realm_access/roles")
+    /**
+     * A comma separated list of paths in the token where the roles of the
+     * user are found. When empty, the default is
+     * resource_access/[clientId]/roles,realm_access/roles.
+     */
+    @DefaultValue("")
     public static final String TAG_OIDC_ROLES_PATHS = "oidc.rolesPaths";
 
     @DefaultValue("")
