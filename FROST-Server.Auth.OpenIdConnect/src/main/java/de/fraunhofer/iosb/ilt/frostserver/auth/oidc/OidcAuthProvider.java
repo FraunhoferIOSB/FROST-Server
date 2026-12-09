@@ -88,6 +88,33 @@ public class OidcAuthProvider implements AuthProvider {
         return OidcFilter.class.getName();
     }
 
+    /**
+     * Checks the given user credentials. Only called for MQTT clients,
+     * which always send a username together with the password.
+     *
+     * If the password is longer than 50 characters it is assumed to be a
+     * token: the token is validated, the principal name is taken from the
+     * token, and the given username must match that name, else the login
+     * is rejected. This stops a client from pairing its own token with
+     * the username of another client.
+     *
+     * Otherwise the username and password are checked with the auth
+     * server, using the Resource Owner Password Credentials grant. Since
+     * the auth server validated exactly this username/password pair, the
+     * username as given by the client is used as the principal name, like
+     * the Keycloak provider does. This means the principal name is the
+     * typed username, not the username in the token: if the auth server
+     * normalises usernames, for example lower-cases them or allows e-mail
+     * aliases, the same user can get several principal names. The roles
+     * always come from the token, so a client can never get roles other
+     * than its own.
+     *
+     * @param clientId The clientId used in MQTT.
+     * @param username The username of the user to check.
+     * @param password The password of the user to check, or a token.
+     * @return True if a user with the given username and password exists, false
+     * otherwise.
+     */
     @Override
     public boolean isValidUser(String clientId, String username, String password) {
         PrincipalExtended pe;

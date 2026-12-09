@@ -223,6 +223,13 @@ The provider can be configured in two ways:
 * **auth.userCacheCleanupInterval:** Since 2.4.0, Default: `PT5S`  
   If registerUserLocally is true, the user cache is checked this often, to remove timed-out users. Must be an [ISO 8601 Duration](https://en.wikipedia.org/wiki/ISO_8601#Durations).
 
+### MQTT clients
+
+The MQTT login procedure requires a username, also when logging in with a token. The OidcAuthProvider handles this as follows:
+
+* If the password is longer than 50 characters, it is assumed to be a token. The token is validated and the username is taken from the token. The username given by the client must match the username in the token, otherwise the login is rejected. This stops a client from pairing its own token with the username of another client.
+* Otherwise the username and password are checked with the auth server, using the Resource Owner Password Credentials grant. The username given by the client is used as the principal name, since the auth server validated exactly this username/password pair. Note that if the auth server normalises usernames, for example lower-cases them or allows e-mail aliases, the same user can end up with several principal names in FROST-Server. The roles always come from the token, so a client can never get roles other than its own.
+
 
 ### Settings for the UserRoleDecoder class `UserRoleDecoderDflt`
 
