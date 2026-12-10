@@ -154,6 +154,9 @@ startup: `auth.provider` is changed to the OidcAuthProvider,
 `auth.oidc.bearerTokenAudience` is set to `account` (the audience Keycloak puts
 in its access tokens), and `auth.userRoleDecoderClass` is changed from the
 Keycloak to the OpenID-Connect UserRoleDecoderDflt, if it was set explicitly.
+Note that the `account` audience depends on the deprecated "Full scope allowed"
+switch of the FROST client being enabled — see the
+`auth.oidc.bearerTokenAudience` setting for what to do when you disable it.
 
 Keycloak requires a JSON config file. The contents of this file are provided by the Keycloak server.
 There are three ways to pass this configuration to FROST:
@@ -219,6 +222,11 @@ The provider can be configured in two ways:
   A comma separated list of paths in the token where the roles of the user are found.
 * **auth.oidc.bearerTokenAudience:** Default: the client id; `account` when configured with a Keycloak JSON config file  
   The audience that Bearer tokens must have. If your auth server puts a different audience in the tokens it hands out, configure it here.
+  Keycloak note: the `account` audience in Keycloak access tokens is only there because the deprecated "Full scope allowed" switch on the
+  client lets the roles of the `account` client into the token. If you disable that switch on your FROST client, the tokens lose the `account`
+  audience and all logins fail with a 401. In that case either grant the roles of the `account` client to your FROST client in the client's
+  role scope (this restores the `account` audience), or add an "Audience" protocol mapper for your FROST client to the tokens and remove this
+  setting, so the default (the client id) applies.
 * **auth.oidc.jwsAlgorithm:** Default: `RS256`  
   The algorithm the auth server uses to sign its tokens, for example `RS256`, `ES256` or `RS512`.
 * **auth.oidc.clockSkewSeconds:** Default: `30`  
