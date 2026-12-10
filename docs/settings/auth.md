@@ -60,10 +60,8 @@ These are generic settings for authentication/authorisation.
   The java class used to configure authentication/authorisation. Currently implemented are:
   * **`de.fraunhofer.iosb.ilt.frostserver.auth.basic.BasicAuthProvider`:**  
     An authentication provider that user basic authentication for HTTP, and stores user information in a database.
-  * **`de.fraunhofer.iosb.ilt.frostserver.auth.keycloak.KeycloakAuthProvider`:**  
-    An authentication provider that uses a keycloak server for authentication.
   * **`de.fraunhofer.iosb.ilt.frostserver.auth.oidc.OidcAuthProvider`:**  
-    An authentication provider that uses any OpenID-Connect capable auth server for authentication. This is the replacement for the KeycloakAuthProvider, which is based on the deprecated Keycloak client.
+    An authentication provider that uses any OpenID-Connect capable auth server for authentication. This is the replacement for the old KeycloakAuthProvider, which was based on the deprecated Keycloak client.
 * **auth.allowAnonymousRead:** Default: `false`  
   If true, anonymous users are allowed to read (GET) data.
 * **auth.authenticateOnly:** since 2.2.0, Default: `false`  
@@ -141,52 +139,6 @@ The BasicAuthProvider has the following specific settings:
   The maximum number of idle database connections to keep open. The default is driver dependent.
 * **auth.db.conn.idle.min:**  
   The minimum number of idle database connections to keep open. The default is driver dependent.
-
-
-### Settings for the auth provider class `KeycloakAuthProvider`
-
-**This provider is deprecated** and will be removed in a future version; use the
-[OidcAuthProvider](#settings-for-the-auth-provider-class-oidcauthprovider) instead.
-It understands the same configuration options, so switching is a matter of
-changing the `auth.provider` setting. When the Keycloak auth provider module is
-no longer on the class path, old settings are migrated automatically at
-startup: `auth.provider` is changed to the OidcAuthProvider,
-`auth.oidc.bearerTokenAudience` is set to `account` (the audience Keycloak puts
-in its access tokens), and `auth.userRoleDecoderClass` is changed from the
-Keycloak to the OpenID-Connect UserRoleDecoderDflt, if it was set explicitly.
-Note that the `account` audience depends on the deprecated "Full scope allowed"
-switch of the FROST client being enabled — see the
-`auth.oidc.bearerTokenAudience` setting for what to do when you disable it.
-
-Keycloak requires a JSON config file. The contents of this file are provided by the Keycloak server.
-There are three ways to pass this configuration to FROST:
-
-* setting the content directly in the option `keycloakConfig`,
-* saving the config in a file and passing the file path in the option `keycloakConfigFile`,
-* or having FROST download it from the server, by setting the option `keycloakConfigUrl` and optionally `keycloakConfigSecret`.
-
-When setting roles for a user, the roles need to be set explicitly for the FROST client.
-Realm roles do not automatically apply to FROST.
-
-* **auth.keycloakConfig:** Default: empty  
-  The json content of the keycloak json config file.
-* **auth.keycloakConfigFile:** Default: empty  
-  The path to the keycloak json config file.
-* **auth.keycloakConfigUrl:** Default: empty  
-  The URL on the Keycloak server that can be used to download the Keycloak config file. Usually this url is in the form
-        of: `https://keycloak.example.com/auth/realms/[realm]/clients-registrations/install/[client id]`
-* **auth.keycloakConfigSecret:** Default: empty  
-  If the client has "access-type" set to "confidential" then a secret is required to download the configuration.
-        This secret can be found in the configuration itself, in Keycloak.
-* **auth.registerUserLocally:** Since 2.3.0, Default: `false`  
-  If a user succesfully logs in through KeyCloak, the user account is also registered in a local database.
-* **auth.userRoleDecoderClass:** Since 2.4.0  
-  If registerUserLocally is true, the java class used to decode Users and Roles coming from KeyCloak, and add them to a local database.
-        Default value: `de.fraunhofer.iosb.ilt.frostserver.auth.keycloak.UserRoleDecoderDflt`
-* **auth.userCacheLifetime:** Since 2.4.0, Default: `PT5M`  
-  If registerUserLocally is true, decoded users and roles are cached for this long. Must be an [ISO 8601 Duration](https://en.wikipedia.org/wiki/ISO_8601#Durations).
-* **auth.userCacheCleanupInterval:** Since 2.4.0, Default: `PT5S`  
-  If registerUserLocally is true, the user cache is checked this often, to remove timed-out users. Must be an [ISO 8601 Duration](https://en.wikipedia.org/wiki/ISO_8601#Durations).
 
 
 ### Settings for the auth provider class `OidcAuthProvider`
