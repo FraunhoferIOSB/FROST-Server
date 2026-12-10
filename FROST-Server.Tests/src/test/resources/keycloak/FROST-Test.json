@@ -645,6 +645,13 @@
     "account" : [ {
       "client" : "account-console",
       "roles" : [ "manage-account", "view-groups" ]
+    }, {
+      "client" : "frost-server",
+      "roles" : [ "view-profile", "manage-account" ]
+    } ],
+    "frost-server" : [ {
+      "client" : "frost-server",
+      "roles" : [ "Project 1__admin", "Project 2__admin", "Project X__admin", "Project 4__admin", "Project 1__obscreate", "Project 2__obscreate", "admin", "create", "read", "update", "delete" ]
     } ]
   },
   "clients" : [ {
@@ -817,7 +824,7 @@
       "saml.onetimeuse.condition" : "false"
     },
     "authenticationFlowBindingOverrides" : { },
-    "fullScopeAllowed" : true,
+    "fullScopeAllowed" : false,
     "nodeReRegistrationTimeout" : -1,
     "protocolMappers" : [ {
       "id" : "68b8ebc4-3079-4cd1-9683-0bf9100b66f8",
