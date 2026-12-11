@@ -30,7 +30,7 @@ public class OidcTests11 extends OidcTests {
     @AfterAll
     static void stats() {
         OidcTests.cleanup();
-        HTTPMethods.expectStats("OidcTests11", 7, 37, 4, 6, 0);
+        HTTPMethods.expectStats("OidcTests11", 12, 38, 4, 6, 0);
     }
 
 }

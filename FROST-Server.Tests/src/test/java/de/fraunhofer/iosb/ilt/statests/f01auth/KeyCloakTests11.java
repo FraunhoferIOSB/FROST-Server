@@ -30,7 +30,7 @@ public class KeyCloakTests11 extends KeyCloakTests {
     @AfterAll
     static void stats() {
         KeyCloakTests.cleanup();
-        HTTPMethods.expectStats("KeyCloakTests11", 7, 37, 4, 6, 0);
+        HTTPMethods.expectStats("KeyCloakTests11", 12, 38, 4, 6, 0);
     }
 
 }
