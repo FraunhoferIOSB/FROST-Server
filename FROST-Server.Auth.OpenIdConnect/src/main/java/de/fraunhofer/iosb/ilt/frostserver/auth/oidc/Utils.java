@@ -179,9 +179,9 @@ public class Utils {
 
         /**
          * Add the data from this Keycloak config to the given target. If the
-         * Well-Known OpenID config can not be loaded from the Keycloak
-         * server, null is returned, since a configuration without issuer and
-         * jwksUri is not usable.
+         * Well-Known OpenID config can not be loaded from the Keycloak server,
+         * null is returned, since a configuration without issuer and jwksUri is
+         * not usable.
          *
          * @param target The OidcConfiguration to add the data to.
          * @return the target, or null if the configuration is not usable.
@@ -464,9 +464,9 @@ public class Utils {
     }
 
     /**
-     * Check the given bearer token, and return the PrincipalExtended for
-     * the user it belongs to. The token is validated against the auth server,
-     * using the bearerTokenAudience as the expected audience.
+     * Check the given bearer token, and return the PrincipalExtended for the
+     * user it belongs to. The token is validated against the auth server, using
+     * the bearerTokenAudience as the expected audience.
      *
      * @param config The OidcConfiguration to use.
      * @param token The bearer token to check.
@@ -484,8 +484,8 @@ public class Utils {
 
     /**
      * Validate the given ID token, that was received from the token endpoint.
-     * The expected audience is the clientId, and if the given nonce is not
-     * null it must match the nonce in the token.
+     * The expected audience is the clientId, and if the given nonce is not null
+     * it must match the nonce in the token.
      *
      * @param config The OidcConfiguration to use.
      * @param idToken The ID token to validate.
@@ -506,16 +506,14 @@ public class Utils {
             // Create validator for signed ID tokens
             IDTokenValidator validator = new IDTokenValidator(iss, audience, config.getJwsAlgorithm(), jwkSetURL);
             validator.setMaxClockSkew(config.getClockSkewSeconds());
-            try {
-                validator.validate(idToken, nonce);
-            } catch (BadJOSEException ex) {
-                LOGGER.error("Invalid token", ex);
-                return null;
-            } catch (JOSEException ex) {
-                LOGGER.error("Failed to process token", ex);
-                return null;
-            }
+            validator.validate(idToken, nonce);
             return extractPrincipalFromToken(config, idToken);
+        } catch (BadJOSEException ex) {
+            LOGGER.error("Invalid token", ex);
+            return null;
+        } catch (JOSEException ex) {
+            LOGGER.error("Failed to process token", ex);
+            return null;
         } catch (RuntimeException ex) {
             LOGGER.info("Failed to validate token", ex);
         }

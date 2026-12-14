@@ -187,7 +187,7 @@ public class IntervalTests20 extends AbstractTestClass {
     }
 
     @Test
-    public void test10DuringDateTime() {
+    void test10DuringDateTime() {
         LOGGER.info("  test10DuringDateTime");
         Dao doa = sSrvc.dao(sMdl.etObservation);
         testFilterResults(doa, "during(phenomenonTime, interval(2027-03-01T06:00:00Z, 2027-03-01T07:00:00Z))",
@@ -197,7 +197,7 @@ public class IntervalTests20 extends AbstractTestClass {
     }
 
     @Test
-    public void test20DuringDuration() {
+    void test20DuringDuration() {
         LOGGER.info("  test20DuringDuration");
         Dao doa = sSrvc.dao(sMdl.etObservation);
         testFilterResults(doa, "during(phenomenonTime, interval(2027-03-01T06:00:00Z, duration'PT30M'))",
@@ -210,7 +210,7 @@ public class IntervalTests20 extends AbstractTestClass {
     }
 
     @Test
-    public void test30SpecExample() {
+    void test30SpecExample() {
         LOGGER.info("  test30SpecExample");
         Dao doa = sSrvc.dao(sMdl.etObservation);
         testFilterResults(doa, "during(phenomenonTime, interval(properties/referenceTime, duration'PT1H'))",
@@ -218,7 +218,7 @@ public class IntervalTests20 extends AbstractTestClass {
     }
 
     @Test
-    public void test40IntervalEndFromPath() {
+    void test40IntervalEndFromPath() {
         LOGGER.info("  test40IntervalEndFromPath");
         Dao doa = sSrvc.dao(sMdl.etObservation);
         testFilterResults(doa, "during(phenomenonTime, interval(2027-03-01T06:00:00Z, properties/referenceTime))",
@@ -226,7 +226,7 @@ public class IntervalTests20 extends AbstractTestClass {
     }
 
     @Test
-    public void test90Errors() {
+    void test90Errors() {
         LOGGER.info("  test90Errors");
         Dao doa = sSrvc.dao(sMdl.etObservation);
         filterForException(doa, "during(phenomenonTime, interval())", 400);

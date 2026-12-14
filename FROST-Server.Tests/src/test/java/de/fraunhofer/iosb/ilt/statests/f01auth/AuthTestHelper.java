@@ -208,19 +208,16 @@ public class AuthTestHelper {
         fail(failMessage);
     }
 
-    public static void expectStatusCodeException(String failMessage, Exception ex, int... expected) {
-        int got = -1;
-        String returnedContent = "";
+    public static void expectStatusCodeException(final String failMessage, Exception ex, int... expected) {
         if (ex instanceof StatusCodeException scex) {
-            returnedContent = scex.getReturnedContent();
-            got = scex.getStatusCode();
-            if (isIn(got, expected)) {
-                return;
-            }
+            int got = scex.getStatusCode();
+            Assertions.assertTrue(
+                    isIn(got, expected),
+                    () -> failMessage + " expected one of: " + Arrays.toString(expected) + " got " + got + "\n" + scex.getReturnedContent());
+            return;
         }
-        failMessage += " expected one of: " + Arrays.toString(expected) + " got " + got + "\n" + returnedContent;
         LOGGER.error(failMessage, ex);
-        fail(failMessage);
+        fail(failMessage + " expected one of: " + Arrays.toString(expected));
     }
 
     public static boolean isIn(int find, int... codes) {

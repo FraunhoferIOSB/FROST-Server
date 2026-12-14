@@ -30,6 +30,7 @@ import de.fraunhofer.iosb.ilt.frostserver.property.NavigationPropertyCustom;
 import de.fraunhofer.iosb.ilt.frostserver.property.NavigationPropertyMain;
 import de.fraunhofer.iosb.ilt.frostserver.property.Property;
 import de.fraunhofer.iosb.ilt.frostserver.util.StringHelper;
+import de.fraunhofer.iosb.ilt.frostserver.util.exception.Exceptions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -141,6 +142,9 @@ public class Expand implements Comparable<Expand> {
             ModelRegistry modelRegistry = parentQuery.getModelRegistry();
             final String firstRawPath = rawPath.get(0);
             final Property property = entityType.getProperty(firstRawPath);
+            Exceptions.illegalArgumentIf(
+                    property == null,
+                    "Unknown path '{}' in expand on entity type {}", firstRawPath, entityType.entityName);
             final int rawCount = rawPath.size();
             switch (property) {
                 case NavigationPropertyMain npm ->

@@ -45,7 +45,7 @@ public class UserClientInfo {
             return null;
         }
         clientIds.add(clientId);
-        while (clientIds.size() >= max) {
+        if (clientIds.size() >= max) {
             return clientIds.remove(0);
         }
         return null;

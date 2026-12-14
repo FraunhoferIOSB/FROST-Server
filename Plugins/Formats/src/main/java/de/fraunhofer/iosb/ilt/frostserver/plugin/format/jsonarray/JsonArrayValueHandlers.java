@@ -110,7 +110,7 @@ public class JsonArrayValueHandlers {
         if (handler != null) {
             return handler;
         }
-        if (columnName.indexOf('/') > 0) {
+        if (columnName.indexOf('/') >= 1) {
             handler = resolvePathHandler(columnName);
             handlers.put(columnName, handler);
             return handler;

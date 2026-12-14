@@ -78,6 +78,8 @@ import de.fraunhofer.iosb.ilt.frostserver.util.TestModel;
 import net.time4j.PlainTimestamp;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class QueryParserTest {
 
@@ -1103,38 +1105,30 @@ class QueryParserTest {
         assertEquals("cast(value,Edm.Double)", castExp.toUrl());
     }
 
-    @Test
-    void testFilterCastInvalidType() {
+    @ParameterizedTest
+    @ValueSource(strings = {
         // Edm.Geometry is not a castable type: the second parameter stays a
         // path, and validation gives a clear error message.
-        String query = "$filter=cast(value, Edm.Geometry) gt 5";
+        "$filter=cast(value, Edm.Geometry) gt 5",
+        // A real property is not a valid type name either.
+        "$filter=cast(value, value) gt 5",
+        // Neither is a longer path.
+        "$filter=cast(value, House/Edm.Double) gt 5"
+    })
+    void testFilterCastInvalidType(String query) {
         final Query result = QueryParser.parseQuery(query, context, path);
         assertThrows(IllegalArgumentException.class, () -> result.validate(testModel.etRoom));
-
-        // A real property is not a valid type name either.
-        query = "$filter=cast(value, value) gt 5";
-        final Query result2 = QueryParser.parseQuery(query, context, path);
-        assertThrows(IllegalArgumentException.class, () -> result2.validate(testModel.etRoom));
-
-        // Neither is a longer path.
-        query = "$filter=cast(value, House/Edm.Double) gt 5";
-        final Query result3 = QueryParser.parseQuery(query, context, path);
-        assertThrows(IllegalArgumentException.class, () -> result3.validate(testModel.etRoom));
     }
 
-    @Test
-    void testFilterCastWrongParameterCount() {
-        String query = "$filter=cast(value) gt 5";
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "$filter=cast(value) gt 5",
+        "$filter=cast(value, Edm.Double, 5) gt 5",
+        "$filter=cast() gt 5"
+    })
+    void testFilterCastWrongParameterCount(String query) {
         final Query result = QueryParser.parseQuery(query, context, path);
         assertThrows(IllegalArgumentException.class, () -> result.validate(testModel.etRoom));
-
-        query = "$filter=cast(value, Edm.Double, 5) gt 5";
-        final Query result2 = QueryParser.parseQuery(query, context, path);
-        assertThrows(IllegalArgumentException.class, () -> result2.validate(testModel.etRoom));
-
-        query = "$filter=cast() gt 5";
-        final Query result3 = QueryParser.parseQuery(query, context, path);
-        assertThrows(IllegalArgumentException.class, () -> result3.validate(testModel.etRoom));
     }
 
     @Test
@@ -1264,19 +1258,15 @@ class QueryParserTest {
         assertEquals("interval(2010-06-01T00:00:00Z,duration'P1D')", intervalExp.toUrl());
     }
 
-    @Test
-    void testFilterIntervalWrongParameterCount() {
-        String query = "$filter=during(time, interval(2010-06-01T00:00:00Z))";
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "$filter=during(time, interval(2010-06-01T00:00:00Z))",
+        "$filter=during(time, interval())",
+        "$filter=during(time, interval(2010-06-01T00:00:00Z, 2010-07-01T00:00:00Z, 2010-08-01T00:00:00Z))"
+    })
+    void testFilterIntervalWrongParameterCount(String query) {
         final Query result = QueryParser.parseQuery(query, context, path);
         assertThrows(IllegalArgumentException.class, () -> result.validate(testModel.etRoom));
-
-        query = "$filter=during(time, interval())";
-        final Query result2 = QueryParser.parseQuery(query, context, path);
-        assertThrows(IllegalArgumentException.class, () -> result2.validate(testModel.etRoom));
-
-        query = "$filter=during(time, interval(2010-06-01T00:00:00Z, 2010-07-01T00:00:00Z, 2010-08-01T00:00:00Z))";
-        final Query result3 = QueryParser.parseQuery(query, context, path);
-        assertThrows(IllegalArgumentException.class, () -> result3.validate(testModel.etRoom));
     }
 
     @Test

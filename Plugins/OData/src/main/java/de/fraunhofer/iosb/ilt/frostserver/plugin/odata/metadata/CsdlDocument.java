@@ -39,6 +39,8 @@ import org.apache.commons.lang3.StringUtils;
  */
 public class CsdlDocument {
 
+    private static final String CONTAINER_NAME_FROST_SERVICE = "FrostService";
+
     public enum ODataVersion {
         V4_0("4.0"),
         V4_01("4.01");
@@ -181,8 +183,8 @@ public class CsdlDocument {
             nameSpaces.put(namespace, schema);
             lastNamespace = namespace;
         }
-        schema.addSchemaItem("FrostService", new CsdlItemEntityContainer().generateFrom(mr));
-        entityContainer = ModelRegistry.fullName(lastNamespace, "FrostService");
+        schema.addSchemaItem(CONTAINER_NAME_FROST_SERVICE, new CsdlItemEntityContainer().generateFrom(mr));
+        entityContainer = ModelRegistry.fullName(lastNamespace, CONTAINER_NAME_FROST_SERVICE);
         return this;
     }
 
@@ -191,15 +193,14 @@ public class CsdlDocument {
     }
 
     /**
-     * Find the (FrostService) EntityContainer of this document, if it has
-     * one.
+     * Find the (FrostService) EntityContainer of this document, if it has one.
      *
      * @return the EntityContainer, or null if the document has no
      * EntityContainer.
      */
     public CsdlItemEntityContainer findEntityContainer() {
         for (CsdlSchema schema : nameSpaces.values()) {
-            CsdlSchemaItem item = schema.schemaItems.get("FrostService");
+            CsdlSchemaItem item = schema.schemaItems.get(CONTAINER_NAME_FROST_SERVICE);
             if (item instanceof CsdlItemEntityContainer container) {
                 return container;
             }

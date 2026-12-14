@@ -156,6 +156,13 @@ import org.slf4j.LoggerFactory;
  */
 public class ExpressionHandlers {
 
+    private static final String METHOD_SAFE_CAST_TEXT_TO_BOOLEAN = "safe_cast_text_to_boolean(?)";
+    private static final String METHOD_SAFE_CAST_TEXT_TO_DATE = "safe_cast_text_to_date(?)";
+    private static final String METHOD_SAFE_CAST_TEXT_TO_INTERVAL = "safe_cast_text_to_interval(?)";
+    private static final String METHOD_SAFE_CAST_TEXT_TO_NUMERIC = "safe_cast_text_to_numeric(?)";
+    private static final String METHOD_SAFE_CAST_TEXT_TO_TIME = "safe_cast_text_to_time(?)";
+    private static final String METHOD_SAFE_CAST_TEXT_TO_TIMESTAMPTZ = "safe_cast_text_to_timestamptz(?)";
+
     private static final Logger LOGGER = LoggerFactory.getLogger(ExpressionHandlers.class.getName());
 
     private ExpressionHandlers() {
@@ -421,28 +428,28 @@ public class ExpressionHandlers {
                 }
                 if (targetType.isBooleanType()) {
                     return new SimpleFieldWrapper(
-                            DSL.field("safe_cast_text_to_boolean(?)", Boolean.class, jsonWrapper.getDefaultField()));
+                            DSL.field(METHOD_SAFE_CAST_TEXT_TO_BOOLEAN, Boolean.class, jsonWrapper.getDefaultField()));
                 }
                 if (targetType.isNumberType()) {
                     return new SimpleFieldWrapper(DSL
-                            .field("safe_cast_text_to_numeric(?)", Double.class, jsonWrapper.getDefaultField())
+                            .field(METHOD_SAFE_CAST_TEXT_TO_NUMERIC, Double.class, jsonWrapper.getDefaultField())
                             .cast(sqlDataTypeOf(targetType)));
                 }
                 if (targetType.isDateTimeType()) {
                     return new StaDateTimeWrapper(
-                            DSL.field("safe_cast_text_to_timestamptz(?)", MomentBinding.dataType(), jsonWrapper.getDefaultField()));
+                            DSL.field(METHOD_SAFE_CAST_TEXT_TO_TIMESTAMPTZ, MomentBinding.dataType(), jsonWrapper.getDefaultField()));
                 }
                 if (targetType.isDurationType()) {
                     return new StaDurationWrapper(
-                            DSL.field("safe_cast_text_to_interval(?)", String.class, jsonWrapper.getDefaultField()));
+                            DSL.field(METHOD_SAFE_CAST_TEXT_TO_INTERVAL, String.class, jsonWrapper.getDefaultField()));
                 }
                 if (targetType.isDateType()) {
                     return new SimpleFieldWrapper(
-                            DSL.field("safe_cast_text_to_date(?)", java.sql.Date.class, jsonWrapper.getDefaultField()));
+                            DSL.field(METHOD_SAFE_CAST_TEXT_TO_DATE, java.sql.Date.class, jsonWrapper.getDefaultField()));
                 }
                 if (targetType.isTimeType()) {
                     return new SimpleFieldWrapper(
-                            DSL.field("safe_cast_text_to_time(?)", java.sql.Time.class, jsonWrapper.getDefaultField()));
+                            DSL.field(METHOD_SAFE_CAST_TEXT_TO_TIME, java.sql.Time.class, jsonWrapper.getDefaultField()));
                 }
                 return new SimpleFieldWrapper(DSL.castNull(sqlDataTypeOf(targetType)));
             }
@@ -466,31 +473,31 @@ public class ExpressionHandlers {
                 return new SimpleFieldWrapper(asText);
             }
             if (targetType.isBooleanType()) {
-                return new SimpleFieldWrapper(DSL.field("safe_cast_text_to_boolean(?)", Boolean.class, asText));
+                return new SimpleFieldWrapper(DSL.field(METHOD_SAFE_CAST_TEXT_TO_BOOLEAN, Boolean.class, asText));
             }
             if (targetType.isNumberType()) {
                 return new SimpleFieldWrapper(
-                        DSL.field("safe_cast_text_to_numeric(?)", Double.class, asText).cast(sqlDataTypeOf(targetType)));
+                        DSL.field(METHOD_SAFE_CAST_TEXT_TO_NUMERIC, Double.class, asText).cast(sqlDataTypeOf(targetType)));
             }
             if (targetType.isDateTimeType()) {
-                return new StaDateTimeWrapper(DSL.field("safe_cast_text_to_timestamptz(?)", MomentBinding.dataType(), asText));
+                return new StaDateTimeWrapper(DSL.field(METHOD_SAFE_CAST_TEXT_TO_TIMESTAMPTZ, MomentBinding.dataType(), asText));
             }
             if (targetType.isDurationType()) {
-                return new StaDurationWrapper(DSL.field("safe_cast_text_to_interval(?)", String.class, asText));
+                return new StaDurationWrapper(DSL.field(METHOD_SAFE_CAST_TEXT_TO_INTERVAL, String.class, asText));
             }
             if (targetType.isDateType()) {
-                return new SimpleFieldWrapper(DSL.field("safe_cast_text_to_date(?)", java.sql.Date.class, asText));
+                return new SimpleFieldWrapper(DSL.field(METHOD_SAFE_CAST_TEXT_TO_DATE, java.sql.Date.class, asText));
             }
             if (targetType.isTimeType()) {
-                return new SimpleFieldWrapper(DSL.field("safe_cast_text_to_time(?)", java.sql.Time.class, asText));
+                return new SimpleFieldWrapper(DSL.field(METHOD_SAFE_CAST_TEXT_TO_TIME, java.sql.Time.class, asText));
             }
             return new SimpleFieldWrapper(DSL.castNull(sqlDataTypeOf(targetType)));
         }
 
         /**
-         * Renders all the sub-fields of the given wrapper to text, and coalesces
-         * them. Since tags like Observation.result only ever fill a single
-         * column, the coalesce returns exactly the text rendering of the
+         * Renders all the sub-fields of the given wrapper to text, and
+         * coalesces them. Since tags like Observation.result only ever fill a
+         * single column, the coalesce returns exactly the text rendering of the
          * filled column.
          */
         private static Field<String> unionAsText(FieldListWrapper listWrapper) {
@@ -502,7 +509,7 @@ public class ExpressionHandlers {
             for (Field subField : fields) {
                 final Class subType = subField.getType();
                 if (String.class.isAssignableFrom(subType)) {
-                    textFields.add((Field<String>) subField);
+                    textFields.add(subField);
                 } else if (JsonValue.class.isAssignableFrom(subType)) {
                     textFields.add(DSL.field("?::text", String.class, subField));
                 } else {
@@ -563,31 +570,31 @@ public class ExpressionHandlers {
         }
 
         /**
-         * Cast a text or json field to the given type, using the PG safe
-         * cast functions.
+         * Cast a text or json field to the given type, using the PG safe cast
+         * functions.
          */
         private static FieldWrapper castTextField(Field<?> field, TypeConstant targetType) {
             if (targetType.isStringType()) {
                 return new SimpleFieldWrapper(StringCastHelper.build(field));
             }
             if (targetType.isNumberType()) {
-                Field<Double> numeric = DSL.field("safe_cast_text_to_numeric(?)", Double.class, field);
+                Field<Double> numeric = DSL.field(METHOD_SAFE_CAST_TEXT_TO_NUMERIC, Double.class, field);
                 return new SimpleFieldWrapper(numeric.cast(sqlDataTypeOf(targetType)));
             }
             if (targetType.isBooleanType()) {
-                return new SimpleFieldWrapper(DSL.field("safe_cast_text_to_boolean(?)", Boolean.class, field));
+                return new SimpleFieldWrapper(DSL.field(METHOD_SAFE_CAST_TEXT_TO_BOOLEAN, Boolean.class, field));
             }
             if (targetType.isDateTimeType()) {
-                return new StaDateTimeWrapper(DSL.field("safe_cast_text_to_timestamptz(?)", MomentBinding.dataType(), field));
+                return new StaDateTimeWrapper(DSL.field(METHOD_SAFE_CAST_TEXT_TO_TIMESTAMPTZ, MomentBinding.dataType(), field));
             }
             if (targetType.isDurationType()) {
-                return new StaDurationWrapper(DSL.field("safe_cast_text_to_interval(?)", String.class, field));
+                return new StaDurationWrapper(DSL.field(METHOD_SAFE_CAST_TEXT_TO_INTERVAL, String.class, field));
             }
             if (targetType.isDateType()) {
-                return new SimpleFieldWrapper(DSL.field("safe_cast_text_to_date(?)", java.sql.Date.class, field));
+                return new SimpleFieldWrapper(DSL.field(METHOD_SAFE_CAST_TEXT_TO_DATE, java.sql.Date.class, field));
             }
             if (targetType.isTimeType()) {
-                return new SimpleFieldWrapper(DSL.field("safe_cast_text_to_time(?)", java.sql.Time.class, field));
+                return new SimpleFieldWrapper(DSL.field(METHOD_SAFE_CAST_TEXT_TO_TIME, java.sql.Time.class, field));
             }
             return new SimpleFieldWrapper(DSL.castNull(sqlDataTypeOf(targetType)));
         }
@@ -662,7 +669,7 @@ public class ExpressionHandlers {
                 return timeFieldWrapper.getDateTime();
             }
             if (source instanceof JsonFieldFactory.JsonFieldWrapper jsonWrapper) {
-                return DSL.field("safe_cast_text_to_timestamptz(?)", MomentBinding.dataType(), jsonWrapper.getDefaultField());
+                return DSL.field(METHOD_SAFE_CAST_TEXT_TO_TIMESTAMPTZ, MomentBinding.dataType(), jsonWrapper.getDefaultField());
             }
             if (source instanceof NullWrapper) {
                 return DSL.castNull(MomentBinding.dataType());

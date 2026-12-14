@@ -17,6 +17,7 @@
  */
 package de.fraunhofer.iosb.ilt.frostserver.util.user;
 
+import java.io.Serializable;
 import java.security.Principal;
 import java.util.Collections;
 import java.util.HashMap;
@@ -27,7 +28,7 @@ import java.util.Set;
 /**
  * A user Principal with role information.
  */
-public class PrincipalExtended implements Principal {
+public class PrincipalExtended implements Principal, Serializable {
 
     public static final String USER_NAME_ANONYMOUS = "anonymous";
     public static final String ROLE_ADMIN = "admin";
@@ -44,7 +45,7 @@ public class PrincipalExtended implements Principal {
     private final boolean admin;
     private final Set<String> roles;
     private long userKey = -1;
-    private Map<String, Object> context;
+    private transient Map<String, Object> context;
 
     public PrincipalExtended(String name, boolean admin, Set<String> roles) {
         this.name = name;

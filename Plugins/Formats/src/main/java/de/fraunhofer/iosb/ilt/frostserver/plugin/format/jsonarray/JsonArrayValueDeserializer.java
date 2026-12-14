@@ -39,10 +39,10 @@ import tools.jackson.databind.deser.DeserializationContextExt;
 
 /**
  * Deserializer for CreateObservations requests. The request body is an OData
- * 4.01 action invocation: a JSON object with a value member holding an array
- * of data blocks, one Data block for each Datastream to create Observations
- * for. Each Data block holds the Datastream, the structure of the data rows
- * and the data rows themselves.
+ * 4.01 action invocation: a JSON object with a value member holding an array of
+ * data blocks, one Data block for each Datastream to create Observations for.
+ * Each Data block holds the Datastream, the structure of the data rows and the
+ * data rows themselves.
  */
 public class JsonArrayValueDeserializer extends ValueDeserializer<List<JsonArrayValue>> {
 
@@ -85,23 +85,20 @@ public class JsonArrayValueDeserializer extends ValueDeserializer<List<JsonArray
         currentToken = parser.nextToken();
         while (currentToken == JsonToken.PROPERTY_NAME) {
             String fieldName = parser.currentName();
-            switch (fieldName) {
-                case "value":
+            if ("value".equals(fieldName)) {
+                currentToken = parser.nextToken();
+                expect(JsonToken.START_ARRAY, currentToken);
+                currentToken = parser.nextToken();
+                while (currentToken != JsonToken.END_ARRAY) {
+                    expect(JsonToken.START_OBJECT, currentToken);
+                    result.add(deserializeJsonArrayValue(parser, ctxt));
                     currentToken = parser.nextToken();
-                    expect(JsonToken.START_ARRAY, currentToken);
-                    currentToken = parser.nextToken();
-                    while (currentToken != JsonToken.END_ARRAY) {
-                        expect(JsonToken.START_OBJECT, currentToken);
-                        result.add(deserializeJsonArrayValue(parser, ctxt));
-                        currentToken = parser.nextToken();
-                    }
-                    break;
-
-                default:
-                    LOGGER.warn("Unknown field in message: {}", fieldName);
-                    parser.nextToken();
-                    parser.skipChildren();
-                    break;
+                }
+            } else {
+                LOGGER.warn("Unknown field in message: {}", fieldName);
+                parser.nextToken();
+                parser.skipChildren();
+                break;
             }
             currentToken = parser.nextToken();
         }

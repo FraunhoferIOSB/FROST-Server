@@ -51,8 +51,8 @@ import tools.jackson.core.JacksonException;
 
 /**
  * Handles the service requests for the JsonArray plugin. This is the
- * CreateObservations action, an OData 4.01 action invocation against the
- * v2.0 service root.
+ * CreateObservations action, an OData 4.01 action invocation against the v2.0
+ * service root.
  */
 public class ServiceJsonArrayFormat {
 
@@ -64,7 +64,7 @@ public class ServiceJsonArrayFormat {
     /**
      * The path for the CreateObservations action.
      */
-    public static final String PATH_CREATE_OBSERVATIONS = "/" + NAME_CREATE_OBSERVATIONS;
+    public static final String SUBPATH_CREATE_OBSERVATIONS = '/' + NAME_CREATE_OBSERVATIONS;
 
     /**
      * The RequestType definition for the CreateObservations request type.
@@ -134,7 +134,7 @@ public class ServiceJsonArrayFormat {
             List<String> selfLinks = new ArrayList<>();
             int createdCount = 0;
             for (int i = 0; i < postData.size(); i++) {
-                createdCount += handleRows(query, version, handlerLists.get(i), postData.get(i), pm, selfLinks, urlPrefix);
+                createdCount += handleRows(version, handlerLists.get(i), postData.get(i), pm, selfLinks, urlPrefix);
             }
             service.maybeCommitAndClose();
 
@@ -159,7 +159,7 @@ public class ServiceJsonArrayFormat {
         }
     }
 
-    private int handleRows(Query query, Version version, List<JsonArrayValueHandlers.ArrayValueHandler> handlers, JsonArrayValue element, PersistenceManager pm, List<String> selfLinks, String urlPrefix) {
+    private int handleRows(Version version, List<JsonArrayValueHandlers.ArrayValueHandler> handlers, JsonArrayValue element, PersistenceManager pm, List<String> selfLinks, String urlPrefix) {
         int createdCount = 0;
         int columnCount = handlers.size();
         for (List<Object> row : element.getValue()) {

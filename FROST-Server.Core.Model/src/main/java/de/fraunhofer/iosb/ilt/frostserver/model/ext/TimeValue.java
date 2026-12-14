@@ -17,8 +17,6 @@
  */
 package de.fraunhofer.iosb.ilt.frostserver.model.ext;
 
-import static de.fraunhofer.iosb.ilt.frostserver.model.ext.TimeInterval.EP_END_TIME;
-import static de.fraunhofer.iosb.ilt.frostserver.model.ext.TimeInterval.EP_START_TIME;
 import static de.fraunhofer.iosb.ilt.frostserver.property.StandardProperties.NAME_INTERVAL_END;
 import static de.fraunhofer.iosb.ilt.frostserver.property.StandardProperties.NAME_INTERVAL_START;
 
@@ -42,6 +40,8 @@ public class TimeValue implements TimeObject, ComplexValue<TimeValue> {
 
     public static EntityPropertyMain<TimeInstant> EP_START_TIME = StandardProperties.EP_START_TIME;
     public static EntityPropertyMain<TimeInstant> EP_END_TIME = StandardProperties.EP_VALUE_END_TIME;
+
+    private static final String UNKNOWN_SUBPROPERTY = "Unknown sub-property: {}";
 
     private Moment start;
     private boolean startSet;
@@ -149,7 +149,7 @@ public class TimeValue implements TimeObject, ComplexValue<TimeValue> {
         if (property == EP_END_TIME) {
             return (P) end;
         }
-        throw Exceptions.illegalArgument("Unknown sub-property: {}", property);
+        throw Exceptions.illegalArgument(UNKNOWN_SUBPROPERTY, property);
     }
 
     @Override
@@ -160,7 +160,7 @@ public class TimeValue implements TimeObject, ComplexValue<TimeValue> {
         if (property == EP_END_TIME) {
             return setEnd(valueToMoment(value));
         }
-        throw Exceptions.illegalArgument("Unknown sub-property: {}", property);
+        throw Exceptions.illegalArgument(UNKNOWN_SUBPROPERTY, property);
     }
 
     private Moment valueToMoment(Object value) throws IllegalArgumentException {
@@ -189,7 +189,7 @@ public class TimeValue implements TimeObject, ComplexValue<TimeValue> {
                 return getProperty(EP_END_TIME);
 
             default:
-                throw Exceptions.illegalArgument("Unknown sub-property: {}", name);
+                throw Exceptions.illegalArgument(UNKNOWN_SUBPROPERTY, name);
         }
     }
 
@@ -203,7 +203,7 @@ public class TimeValue implements TimeObject, ComplexValue<TimeValue> {
                 return setEnd(valueToMoment(value));
 
             default:
-                throw Exceptions.illegalArgument("Unknown sub-property: {}", name);
+                throw Exceptions.illegalArgument(UNKNOWN_SUBPROPERTY, name);
         }
     }
 

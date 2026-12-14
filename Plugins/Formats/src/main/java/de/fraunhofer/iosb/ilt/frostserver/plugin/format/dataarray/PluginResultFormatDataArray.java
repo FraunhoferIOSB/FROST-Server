@@ -106,7 +106,7 @@ public class PluginResultFormatDataArray implements PluginResultFormat, PluginSe
 
     @Override
     public Collection<String> getVersionedUrlPaths() {
-        return Arrays.asList(ServiceDataArray.PATH_CREATE_OBSERVATIONS);
+        return Arrays.asList(ServiceDataArray.SUBPATH_CREATE_OBSERVATIONS);
     }
 
     @Override
@@ -116,7 +116,7 @@ public class PluginResultFormatDataArray implements PluginResultFormat, PluginSe
 
     @Override
     public String getRequestTypeFor(Version version, String path, HttpMethod method, String contentType) {
-        if (HttpMethod.POST.equals(method) && ServiceDataArray.PATH_CREATE_OBSERVATIONS.equals(path)) {
+        if (HttpMethod.POST.equals(method) && ServiceDataArray.SUBPATH_CREATE_OBSERVATIONS.equals(path)) {
             return ServiceDataArray.REQUEST_TYPE_CREATE_OBSERVATIONS;
         }
         throw new IllegalArgumentException("Method " + method + "not valid for path " + path);

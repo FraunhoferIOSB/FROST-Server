@@ -89,7 +89,7 @@ abstract class FineGrainedAuthTestsKeycloak extends FineGrainedAuthTests {
         if (USER_PROJECT_ROLES.isEmpty()) {
             USERS.clear();
             try {
-                LOGGER.info("Fetching UserProjectRoles");
+                LOGGER.debug("    Fetching UserProjectRoles");
                 USER_PROJECT_ROLES.addAll(serviceAdmin.query(mdlUsers.etUserProjectRole).top(100).orderBy("id").list().toList());
             } catch (ServiceFailureException ex) {
                 LOGGER.error("Failed to fetch reference entities", ex);
@@ -97,7 +97,7 @@ abstract class FineGrainedAuthTestsKeycloak extends FineGrainedAuthTests {
         }
         if (USERS.isEmpty()) {
             try {
-                LOGGER.info("Fetching Users");
+                LOGGER.debug("    Fetching Users");
                 USERS.addAll(serviceAdmin.query(mdlUsers.etUser).top(100).orderBy("username").list().toList());
             } catch (ServiceFailureException ex) {
                 LOGGER.error("Failed to fetch reference entities", ex);

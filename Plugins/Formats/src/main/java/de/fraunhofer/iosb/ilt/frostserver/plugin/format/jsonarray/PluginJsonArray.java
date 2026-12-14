@@ -90,7 +90,7 @@ public class PluginJsonArray implements PluginResultFormat, PluginService, Plugi
 
     @Override
     public ResultFormatter getResultFormatter(String format) {
-        return new ResultFormatterJsonArray(settings);
+        return new ResultFormatterJsonArray();
     }
 
     @Override
@@ -111,7 +111,7 @@ public class PluginJsonArray implements PluginResultFormat, PluginService, Plugi
 
     @Override
     public Collection<String> getVersionedUrlPaths() {
-        return Arrays.asList(ServiceJsonArrayFormat.PATH_CREATE_OBSERVATIONS);
+        return Arrays.asList(ServiceJsonArrayFormat.SUBPATH_CREATE_OBSERVATIONS);
     }
 
     @Override
@@ -121,7 +121,7 @@ public class PluginJsonArray implements PluginResultFormat, PluginService, Plugi
 
     @Override
     public String getRequestTypeFor(Version version, String path, HttpMethod method, String contentType) {
-        if (HttpMethod.POST.equals(method) && ServiceJsonArrayFormat.PATH_CREATE_OBSERVATIONS.equals(path)) {
+        if (HttpMethod.POST.equals(method) && ServiceJsonArrayFormat.SUBPATH_CREATE_OBSERVATIONS.equals(path)) {
             return ServiceJsonArrayFormat.REQUEST_TYPE_CREATE_OBSERVATIONS;
         }
         throw new IllegalArgumentException("Method " + method + "not valid for path " + path);

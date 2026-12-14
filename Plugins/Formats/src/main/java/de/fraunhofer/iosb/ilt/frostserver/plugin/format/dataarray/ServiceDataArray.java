@@ -58,7 +58,7 @@ public class ServiceDataArray {
     /**
      * The path for the CreateObservations request type..
      */
-    public static final String PATH_CREATE_OBSERVATIONS = "/CreateObservations";
+    public static final String SUBPATH_CREATE_OBSERVATIONS = "/CreateObservations";
 
     /**
      * The RequestType definition for the CreateObservations request type.

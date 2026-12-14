@@ -184,7 +184,7 @@ public class CastTests20 extends AbstractTestClass {
     }
 
     @Test
-    public void testCastResultToDouble() {
+    void testCastResultToDouble() {
         Dao doa = sSrvc.dao(sMdl.etObservation);
         testFilterResults(doa, "cast(result, Edm.Double) gt 5", getFromList(OBSERVATIONS, 0, 1));
         testFilterResults(doa, "cast(result, Edm.Double) le 5", List.of());
@@ -192,20 +192,20 @@ public class CastTests20 extends AbstractTestClass {
     }
 
     @Test
-    public void testCastResultToOtherNumbers() {
+    void testCastResultToOtherNumbers() {
         Dao doa = sSrvc.dao(sMdl.etObservation);
         testFilterResults(doa, "cast(result, Edm.Decimal) gt 5.0", getFromList(OBSERVATIONS, 0, 1));
         testFilterResults(doa, "cast(result, Edm.Int32) gt 5", getFromList(OBSERVATIONS, 0, 1));
     }
 
     @Test
-    public void testCastResultToBoolean() {
+    void testCastResultToBoolean() {
         Dao doa = sSrvc.dao(sMdl.etObservation);
         testFilterResults(doa, "cast(result, Edm.Boolean) eq true", getFromList(OBSERVATIONS, 3));
     }
 
     @Test
-    public void testCastResultToString() {
+    void testCastResultToString() {
         Dao doa = sSrvc.dao(sMdl.etObservation);
         testFilterResults(doa, "cast(result, Edm.String) eq '2026-12-06'", getFromList(OBSERVATIONS, 5));
         testFilterResults(doa, "cast(result, Edm.String) eq 'not a number'", getFromList(OBSERVATIONS, 2));
@@ -213,20 +213,20 @@ public class CastTests20 extends AbstractTestClass {
     }
 
     @Test
-    public void testCastResultToDateTime() {
+    void testCastResultToDateTime() {
         Dao doa = sSrvc.dao(sMdl.etObservation);
         testFilterResults(doa, "cast(result, Edm.DateTimeOffset) gt 2026-01-01T00:00:00Z", getFromList(OBSERVATIONS, 5));
         testFilterResults(doa, "cast(result, Edm.DateTimeOffset) lt 2026-01-01T00:00:00Z", List.of());
     }
 
     @Test
-    public void testCastResultToDuration() {
+    void testCastResultToDuration() {
         Dao doa = sSrvc.dao(sMdl.etObservation);
         testFilterResults(doa, "cast(result, Edm.Duration) eq duration'P1DT2H'", getFromList(OBSERVATIONS, 4));
     }
 
     @Test
-    public void testCastProperties() {
+    void testCastProperties() {
         Dao doa = sSrvc.dao(sMdl.etThing);
         testFilterResults(doa, "cast(properties/threshold, Edm.Decimal) gt 5", THINGS);
         testFilterResults(doa, "cast(properties/limit, Edm.Double) le 2.5", THINGS);
@@ -234,7 +234,7 @@ public class CastTests20 extends AbstractTestClass {
     }
 
     @Test
-    public void testCastCompareCasts() {
+    void testCastCompareCasts() {
         Dao doa = sSrvc.dao(sMdl.etObservation);
         testFilterResults(doa, "cast(result, Edm.Decimal) gt cast(Datastream/Thing/properties/threshold, Edm.Decimal)",
                 getFromList(OBSERVATIONS, 0));
@@ -243,7 +243,7 @@ public class CastTests20 extends AbstractTestClass {
     }
 
     @Test
-    public void testCastInvalid() {
+    void testCastInvalid() {
         Dao doa = sSrvc.dao(sMdl.etObservation);
         filterForException(doa, "cast(result, Edm.Geometry) gt 0", 400);
         filterForException(doa, "cast(result, Edm.UnknownType) gt 0", 400);
@@ -254,7 +254,7 @@ public class CastTests20 extends AbstractTestClass {
     }
 
     @Test
-    public void testCastCornerCases() {
+    void testCastCornerCases() {
         Dao doa = sSrvc.dao(sMdl.etObservation);
         // Casting null yields a typed null, which compares to nothing.
         testFilterResults(doa, "cast(result, Edm.String) eq 'null'", List.of());

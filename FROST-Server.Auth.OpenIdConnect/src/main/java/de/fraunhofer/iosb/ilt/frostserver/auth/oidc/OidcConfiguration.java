@@ -69,7 +69,7 @@ public class OidcConfiguration {
     private JWSAlgorithm jwsAlgorithm = JWSAlgorithm.RS256;
 
     private String roleAdmin;
-    private List<List<String>> rolePaths = new ArrayList<>();
+    private final List<List<String>> rolePaths = new ArrayList<>();
     private int maxPassLength = UserData.MAX_PASSWORD_LENGTH;
     private int maxNameLength = UserData.MAX_USERNAME_LENGTH;
 

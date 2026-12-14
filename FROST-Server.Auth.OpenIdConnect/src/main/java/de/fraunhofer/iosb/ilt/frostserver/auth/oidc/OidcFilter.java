@@ -86,11 +86,13 @@ import org.slf4j.LoggerFactory;
 public class OidcFilter implements Filter {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(OidcFilter.class);
+    private static final String ACCEPT_TEXT_HTML = "text/html";
+    private static final String AUTHENTICATION_FAILED = "Authentication failed";
     private static final String HEADER_ACCEPT = "Accept";
     private static final String HEADER_AUTHORIZATION = "Authorization";
     private static final String HEADER_START_BEARER = "Bearer ";
     private static final String HEADER_WWW_AUTHENTICATE = "WWW-Authenticate";
-    private static final String ACCEPT_TEXT_HTML = "text/html";
+    private static final String SCOPE_NAME_ROLES = "roles";
     private static final String SESSION_KEY_STATE = "OidcFilter.state";
     private static final String SESSION_KEY_NONCE = "OidcFilter.nonce";
 
@@ -145,7 +147,7 @@ public class OidcFilter implements Filter {
                 if (pe == null) {
                     LOGGER.debug("Failed to extract token from header.");
                     httpResponse.setHeader(HEADER_WWW_AUTHENTICATE, "Bearer error=\"invalid_token\"");
-                    throwHttpError(httpResponse, 401, "Authentication failed");
+                    throwHttpError(httpResponse, 401, AUTHENTICATION_FAILED);
                     return;
                 }
                 if (registerUserLocally) {
@@ -174,10 +176,10 @@ public class OidcFilter implements Filter {
                     throwHttpError(500, httpResponse);
                     return;
                 }
-                if (authResponse instanceof AuthenticationErrorResponse) {
+                if (authResponse instanceof AuthenticationErrorResponse authenticationerrorresponse) {
                     // The OpenID provider returned an error
-                    LOGGER.info("OpenID provider returned an error: {}", ((AuthenticationErrorResponse) authResponse).getErrorObject());
-                    throwHttpError(httpResponse, 403, "Authentication failed");
+                    LOGGER.info("OpenID provider returned an error: {}", authenticationerrorresponse.getErrorObject());
+                    throwHttpError(httpResponse, 403, AUTHENTICATION_FAILED);
                     return;
                 }
                 State responseState = authResponse.toSuccessResponse().getState();
@@ -209,9 +211,9 @@ public class OidcFilter implements Filter {
                     Secret clientSecret = new Secret(config.getClientSecret());
                     ClientAuthentication clientAuth = new ClientSecretBasic(clientID, clientSecret);
                     // Make the token request
-                    tokenRequest = new TokenRequest(config.getTokenEndpointUri(), clientAuth, codeGrant, new Scope("roles"));
+                    tokenRequest = new TokenRequest(config.getTokenEndpointUri(), clientAuth, codeGrant, new Scope(SCOPE_NAME_ROLES));
                 } else {
-                    tokenRequest = new TokenRequest(config.getTokenEndpointUri(), clientID, codeGrant, new Scope("roles"));
+                    tokenRequest = new TokenRequest(config.getTokenEndpointUri(), clientID, codeGrant, new Scope(SCOPE_NAME_ROLES));
                 }
 
                 TokenResponse tokenResponse;
@@ -228,13 +230,13 @@ public class OidcFilter implements Filter {
                     TokenErrorResponse errorResponse = tokenResponse.toErrorResponse();
                     LOGGER.info("Failed to fetch token: {}", errorResponse.getErrorObject().getDescription());
                     // The OpenID provider returned an error
-                    throwHttpError(httpResponse, 403, "Authentication failed");
+                    throwHttpError(httpResponse, 403, AUTHENTICATION_FAILED);
                     return;
                 }
 
                 if (!(tokenResponse.toSuccessResponse() instanceof OIDCTokenResponse successResponse)) {
                     LOGGER.error("Token endpoint did not return an OpenID-Connect token response.");
-                    throwHttpError(httpResponse, 403, "Authentication failed");
+                    throwHttpError(httpResponse, 403, AUTHENTICATION_FAILED);
                     return;
                 }
                 // Get the ID token, the server may also return an access and refresh token
@@ -242,7 +244,7 @@ public class OidcFilter implements Filter {
                 pe = Utils.validateIdToken(config, idToken, new Nonce(nonceString));
                 if (pe == null) {
                     LOGGER.debug("Failed to validate ID token from response.");
-                    throwHttpError(httpResponse, 403, "Authentication failed");
+                    throwHttpError(httpResponse, 403, AUTHENTICATION_FAILED);
                     return;
                 }
                 if (registerUserLocally) {
@@ -257,9 +259,10 @@ public class OidcFilter implements Filter {
                 return;
 
             } else if (hasStateAndError(httpRequest)) {
+                final String errorParam = StringHelper.cleanForLogging(httpRequest.getParameter("error"));
                 // The OpenID provider redirected back with an error.
-                LOGGER.info("OpenID provider returned an error: {}", httpRequest.getParameter("error"));
-                throwHttpError(httpResponse, 403, "Authentication failed");
+                LOGGER.info("OpenID provider returned an error: {}", errorParam);
+                throwHttpError(httpResponse, 403, AUTHENTICATION_FAILED);
                 return;
 
             } else if (allowAnonymous && isReadMethod(httpRequest)) {
@@ -284,9 +287,9 @@ public class OidcFilter implements Filter {
                 OIDCClaimsRequest claims = new OIDCClaimsRequest()
                         .withIDTokenClaimsRequest(
                                 new ClaimsSetRequest()
-                                        .add("roles"));
+                                        .add(SCOPE_NAME_ROLES));
                 // Compose the OpenID authentication request (for the code flow)
-                AuthenticationRequest authRequest = new AuthenticationRequest.Builder(new ResponseType("code"), new Scope("openid", "roles"), clientID, requestUri)
+                AuthenticationRequest authRequest = new AuthenticationRequest.Builder(new ResponseType("code"), new Scope("openid", SCOPE_NAME_ROLES), clientID, requestUri)
                         .endpointURI(config.getAuthEndpointUri())
                         .state(state)
                         .nonce(nonce)
@@ -364,7 +367,7 @@ public class OidcFilter implements Filter {
         try {
             return new URI(requestURL.toString());
         } catch (URISyntaxException ex) {
-            LOGGER.error("Failed to build callback URI: {}", requestURL.toString());
+            LOGGER.error("Failed to build callback URI: {}", requestURL);
             return null;
         }
     }
@@ -378,7 +381,7 @@ public class OidcFilter implements Filter {
         try {
             return new URI(requestURL.toString());
         } catch (URISyntaxException ex) {
-            LOGGER.error("Failed to build callback URI: {}", requestURL.toString());
+            LOGGER.error("Failed to build callback URI: {}", requestURL);
             return null;
         }
     }

@@ -29,7 +29,6 @@ import de.fraunhofer.iosb.ilt.frostserver.path.PathElementEntity;
 import de.fraunhofer.iosb.ilt.frostserver.path.PathElementEntitySet;
 import de.fraunhofer.iosb.ilt.frostserver.path.ResourcePath;
 import de.fraunhofer.iosb.ilt.frostserver.query.Query;
-import de.fraunhofer.iosb.ilt.frostserver.settings.CoreSettings;
 import de.fraunhofer.iosb.ilt.frostserver.util.exception.Exceptions;
 import de.fraunhofer.iosb.ilt.frostserver.util.exception.IncorrectRequestException;
 import org.slf4j.Logger;
@@ -43,7 +42,7 @@ public class ResultFormatterJsonArray implements ResultFormatter {
     private static final Logger LOGGER = LoggerFactory.getLogger(ResultFormatterJsonArray.class);
     private static final String ENTITY_ONLY = "$format=jsonarray is only valid for Entity or EntitySet";
 
-    public ResultFormatterJsonArray(CoreSettings settings) {
+    public ResultFormatterJsonArray() {
         LOGGER.debug("Creating a new ResultFormaterJsonArray.");
     }
 

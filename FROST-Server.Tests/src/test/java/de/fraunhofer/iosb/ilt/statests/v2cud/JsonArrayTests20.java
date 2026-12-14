@@ -207,7 +207,7 @@ public class JsonArrayTests20 extends AbstractTestClass {
     }
 
     @Test
-    public void test01CreateObservations() throws ServiceFailureException {
+    void test01CreateObservations() throws ServiceFailureException {
         String body = "{\"value\": [" + block(
                 DATASTREAMS.get(0).getSelfLink(false),
                 "[\"phenomenonTime\", \"result\"]",
@@ -230,7 +230,7 @@ public class JsonArrayTests20 extends AbstractTestClass {
     }
 
     @Test
-    public void test02EmptyValueMember() {
+    void test02EmptyValueMember() {
         HttpResponse result = HTTPMethods.doPost(actionUrl(), "{\"value\": []}");
         Assertions.assertEquals(200, result.code, result.toString());
         JsonNode value = parseJson(result.response).path("value");
@@ -246,7 +246,7 @@ public class JsonArrayTests20 extends AbstractTestClass {
     }
 
     @Test
-    public void test03UnknownColumn() {
+    void test03UnknownColumn() {
         String body = "{\"value\": [" + block(
                 DATASTREAMS.get(0).getSelfLink(false),
                 "[\"result\", \"notAColumn\"]",
@@ -257,7 +257,7 @@ public class JsonArrayTests20 extends AbstractTestClass {
     }
 
     @Test
-    public void test04MismatchedRows() throws ServiceFailureException {
+    void test04MismatchedRows() throws ServiceFailureException {
         String body = "{\"value\": [" + block(
                 DATASTREAMS.get(0).getSelfLink(false),
                 "[\"result\", \"phenomenonTime\"]",
@@ -275,7 +275,7 @@ public class JsonArrayTests20 extends AbstractTestClass {
     }
 
     @Test
-    public void test05UnknownDatastream() {
+    void test05UnknownDatastream() {
         String body = "{\"value\": [" + block(
                 "Datastreams(999999)",
                 "[\"phenomenonTime\", \"result\"]",
@@ -288,7 +288,7 @@ public class JsonArrayTests20 extends AbstractTestClass {
     }
 
     @Test
-    public void test06PathsProperties() throws ServiceFailureException {
+    void test06PathsProperties() throws ServiceFailureException {
         String body = "{\"value\": ["
                 + block(
                         DATASTREAMS.get(0).getSelfLink(false),
@@ -335,7 +335,7 @@ public class JsonArrayTests20 extends AbstractTestClass {
     }
 
     @Test
-    public void test07ProximateFeatureOfInterest() throws ServiceFailureException {
+    void test07ProximateFeatureOfInterest() {
         String body = "{\"value\": [" + block(
                 DATASTREAMS.get(0).getSelfLink(false),
                 "[\"result\", \"proximateFeatureOfInterest/@id\"]",
@@ -354,7 +354,7 @@ public class JsonArrayTests20 extends AbstractTestClass {
     }
 
     @Test
-    public void test08AllRowsFail() {
+    void test08AllRowsFail() {
         String body = "{\"value\": [" + block(
                 DATASTREAMS.get(0).getSelfLink(false),
                 "[\"phenomenonTime\", \"result\"]",
@@ -368,7 +368,7 @@ public class JsonArrayTests20 extends AbstractTestClass {
     }
 
     @Test
-    public void test09Metadata() {
+    void test09Metadata() {
         HttpResponse result = HTTPMethods.doGet(serviceUrl() + "/$metadata");
         Assertions.assertEquals(200, result.code, result.toString());
         assertTrue(result.response.contains("CreateObservations"), result.response);
@@ -379,7 +379,7 @@ public class JsonArrayTests20 extends AbstractTestClass {
     }
 
     @Test
-    public void test10ReadRoundTrip() {
+    void test10ReadRoundTrip() {
         HttpResponse result = HTTPMethods.doGet(serviceUrl() + "/Observations?$select=id,result&$format=jsonarray");
         Assertions.assertEquals(200, result.code, result.toString());
         JsonNode json = parseJson(result.response);
@@ -398,7 +398,7 @@ public class JsonArrayTests20 extends AbstractTestClass {
     }
 
     @Test
-    public void test11CreateWithClientDocument() throws ServiceFailureException {
+    void test11CreateWithClientDocument() throws ServiceFailureException {
         JsonArrayDocument doc = new JsonArrayDocument();
 
         JsonArrayValue block1 = new JsonArrayValue(DATASTREAMS.get(0), EnumSet.of(JaArProperty.PhenomenonTime, JaArProperty.Result));
@@ -442,7 +442,7 @@ public class JsonArrayTests20 extends AbstractTestClass {
             assertObservationLink(link);
         }
         for (Entity o : doc.getObservations()) {
-            assertTrue(o.getPrimaryKeyValues().get(0) != null, "Observation should have a primary key.");
+            Assertions.assertNotNull(o.getPrimaryKeyValues().get(0), "Observation should have a primary key.");
         }
 
         Entity found1 = sSrvc.dao(sMdl.etObservation).find(obs1.getPrimaryKeyValues());
