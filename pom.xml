@@ -82,7 +82,7 @@
         <sonar.organization>fraunhofer-iosb</sonar.organization>
         <sonar.sources>src/main/java</sonar.sources>
 
-        <version.FROST-Client-Dynamic>2.41</version.FROST-Client-Dynamic>
+        <version.FROST-Client-Dynamic>2.42</version.FROST-Client-Dynamic>
         <version.annotation-api>1.3.1</version.annotation-api>
         <version.commons-csv>1.14.1</version.commons-csv>
         <version.commons-io>2.22.0</version.commons-io>
@@ -98,7 +98,7 @@
         <version.jacksonGeojson>3.0</version.jacksonGeojson>
         <version.jakarta-servlet>6.1.0</version.jakarta-servlet>
         <version.jakartaee-web-api>11.0.0</version.jakartaee-web-api>
-        <version.jetty>12.1.15</version.jetty>
+        <version.jetty>12.1.16</version.jetty>
         <version.jooq>3.21.10</version.jooq>
         <version.junit>6.1.3</version.junit>
         <version.junit-platform-suite>6.1.3</version.junit-platform-suite>
@@ -108,13 +108,13 @@
         <version.mariadb>4.0.0</version.mariadb>
 
         <version.maven.plugin.assembly>3.8.0</version.maven.plugin.assembly>
-        <version.maven.plugin.build-helper>3.8.0</version.maven.plugin.build-helper>
+        <version.maven.plugin.build-helper>3.9.0</version.maven.plugin.build-helper>
         <version.maven.plugin.central-publishing>0.12.0</version.maven.plugin.central-publishing>
         <version.maven.plugin.compiler>3.16.0</version.maven.plugin.compiler>
         <version.maven.plugin.dependency>3.11.0</version.maven.plugin.dependency>
         <version.maven.plugin.download>1.13.0</version.maven.plugin.download>
-        <version.maven.plugin.exec>3.7.0</version.maven.plugin.exec>
-        <version.maven.plugin.git-commit-id>10.0.1</version.maven.plugin.git-commit-id>
+        <version.maven.plugin.exec>3.8.0</version.maven.plugin.exec>
+        <version.maven.plugin.git-commit-id>10.0.2</version.maven.plugin.git-commit-id>
         <version.maven.plugin.gpg>3.2.8</version.maven.plugin.gpg>
         <version.maven.plugin.jacoco>0.8.16</version.maven.plugin.jacoco>
         <version.maven.plugin.jar>3.5.1</version.maven.plugin.jar>
@@ -123,8 +123,8 @@
         <version.maven.plugin.shade>3.6.2</version.maven.plugin.shade>
         <version.maven.plugin.sonar>5.9.0.7382</version.maven.plugin.sonar>
         <version.maven.plugin.source>3.4.0</version.maven.plugin.source>
-        <version.maven.plugin.spotless>3.11.0</version.maven.plugin.spotless>
-        <version.maven.plugin.surefire>3.6.1</version.maven.plugin.surefire>
+        <version.maven.plugin.spotless>3.12.0</version.maven.plugin.spotless>
+        <version.maven.plugin.surefire>3.7.0</version.maven.plugin.surefire>
         <version.maven.plugin.war>3.5.1</version.maven.plugin.war>
 
         <version.moquette>0.18.7</version.moquette>
@@ -132,12 +132,12 @@
         <version.paho>1.2.5</version.paho>
         <version.parsson>1.1.9</version.parsson>
         <version.postgis>2025.1.1</version.postgis>
-        <version.postgres>42.7.14</version.postgres>
+        <version.postgres>42.7.15</version.postgres>
         <version.prometheus>1.10.0</version.prometheus>
         <version.settings>1.2</version.settings>
         <version.slf4j-api>2.0.20</version.slf4j-api>
         <version.testcontainers>2.0.5</version.testcontainers>
-        <version.testcontainers-keycloak>4.4.0</version.testcontainers-keycloak>
+        <version.testcontainers-keycloak>4.4.1</version.testcontainers-keycloak>
         <version.time4j>5.9.4</version.time4j>
     </properties>
 
