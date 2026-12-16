@@ -21,6 +21,7 @@ import java.sql.SQLException;
 import java.sql.SQLFeatureNotSupportedException;
 import java.sql.Types;
 import org.geolatte.geom.Geometry;
+import org.geolatte.geom.codec.Wkt;
 import org.jooq.Binding;
 import org.jooq.BindingGetResultSetContext;
 import org.jooq.BindingGetSQLInputContext;
@@ -49,7 +50,7 @@ public class PostGisGeometryBinding implements Binding<Object, Geometry> {
 
         @Override
         public Object to(Geometry userObject) {
-            return userObject.asText();
+            return Wkt.toWkt(userObject);
         }
 
         @Override

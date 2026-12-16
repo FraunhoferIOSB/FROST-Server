@@ -44,8 +44,6 @@ import org.geojson.Crs;
 import org.geojson.Feature;
 import org.geojson.GeoJsonObject;
 import org.geojson.jackson.CrsType;
-import org.geolatte.common.dataformats.json.jackson.JsonException;
-import org.geolatte.geom.Geometry;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
@@ -312,13 +310,6 @@ public class EntityFactories {
         } catch (JacksonException ex) {
             LOGGER.error("Failed to store.", ex);
             throw new IllegalArgumentException("encoding specifies geoJson, but location not parsable as such.");
-        }
-
-        try {
-            // geojson.jackson allows invalid polygons, geolatte catches those.
-            Utils.getGeoJsonMapper().fromJson(geoJson, Geometry.class);
-        } catch (JsonException ex) {
-            throw new IllegalArgumentException("Invalid geoJson: " + ex.getMessage());
         }
 
         final String template;

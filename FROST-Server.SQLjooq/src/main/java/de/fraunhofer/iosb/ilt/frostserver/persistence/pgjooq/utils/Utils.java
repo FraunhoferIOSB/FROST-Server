@@ -22,7 +22,6 @@ import de.fraunhofer.iosb.ilt.frostserver.persistence.pgjooq.bindings.JsonValue;
 import de.fraunhofer.iosb.ilt.frostserver.query.OrderBy;
 import java.util.ArrayList;
 import java.util.List;
-import org.geolatte.common.dataformats.json.jackson.JsonMapper;
 import org.jooq.Field;
 import org.jooq.OrderField;
 import org.jooq.Record;
@@ -42,18 +41,10 @@ public class Utils {
      * The logger for this class.
      */
     private static final Logger LOGGER = LoggerFactory.getLogger(Utils.class);
-    private static JsonMapper geoJsonMapper;
     private static final JsonValue NULL_JSON_VALUE = new JsonValue((JsonNode) null);
 
     private Utils() {
         // Utility class, should not be instantiated.
-    }
-
-    public static JsonMapper getGeoJsonMapper() {
-        if (geoJsonMapper == null) {
-            geoJsonMapper = new JsonMapper();
-        }
-        return geoJsonMapper;
     }
 
     public static Object locationFromEncoding(String encodingType, JsonNode location) {

@@ -66,7 +66,7 @@
         </dependency>
         <dependency>
             <groupId>org.geolatte</groupId>
-            <artifactId>geolatte-common</artifactId>
+            <artifactId>geolatte-geojson-jackson3</artifactId>
         </dependency>
         <dependency>
             <groupId>org.jooq</groupId>
