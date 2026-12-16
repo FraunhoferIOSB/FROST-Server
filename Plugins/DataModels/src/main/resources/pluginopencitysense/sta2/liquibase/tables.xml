@@ -38,6 +38,7 @@
     <include relativeToChangelogFile="true" file="tableThingDeviceModel.xml" />
     <include relativeToChangelogFile="true" file="tableSensorDeviceModel.xml" />
     <include relativeToChangelogFile="true" file="tableDeviceSecrets.xml" />
+    <include relativeToChangelogFile="true" file="tableSensorObservedProperty.xml" />
     <include relativeToChangelogFile="true" file="tableThings.xml" />
     <include relativeToChangelogFile="true" file="tableTasks.xml" />
     <include relativeToChangelogFile="true" file="foreignKeys.xml" />

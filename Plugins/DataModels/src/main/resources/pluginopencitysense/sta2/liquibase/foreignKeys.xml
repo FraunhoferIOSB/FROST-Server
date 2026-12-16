@@ -133,6 +133,34 @@
             onDelete="CASCADE" onUpdate="CASCADE"/>
     </changeSet>
 
+    <changeSet author="generated" id="2024-06-05-fk_sensor_observed_property_sensor_id" objectQuotingStrategy="QUOTE_ALL_OBJECTS">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <foreignKeyConstraintExists foreignKeyName="fk_sensor_observed_property_sensor_id" foreignKeyTableName="sensor_observed_property" />
+            </not>
+        </preConditions>
+        <addForeignKeyConstraint
+            constraintName="fk_sensor_observed_property_sensor_id"
+            baseTableName="sensor_observed_property" baseColumnNames="sensor_id"
+            referencedTableName="sensors" referencedColumnNames="id"
+            deferrable="false" initiallyDeferred="false"
+            onDelete="CASCADE" onUpdate="CASCADE"/>
+    </changeSet>
+
+    <changeSet author="generated" id="2024-06-05-fk_sensor_observed_property_observed_property_id" objectQuotingStrategy="QUOTE_ALL_OBJECTS">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <foreignKeyConstraintExists foreignKeyName="fk_sensor_observed_property_observed_property_id" foreignKeyTableName="sensor_observed_property" />
+            </not>
+        </preConditions>
+        <addForeignKeyConstraint
+            constraintName="fk_sensor_observed_property_observed_property_id"
+            baseTableName="sensor_observed_property" baseColumnNames="observed_property_id"
+            referencedTableName="observed_properties" referencedColumnNames="id"
+            deferrable="false" initiallyDeferred="false"
+            onDelete="CASCADE" onUpdate="CASCADE"/>
+    </changeSet>
+
     <changeSet author="generated" id="2024-06-05-fk_things_connector_id" objectQuotingStrategy="QUOTE_ALL_OBJECTS">
         <preConditions onFail="MARK_RAN">
             <not>

@@ -24,7 +24,6 @@ import de.fraunhofer.iosb.ilt.frostserver.plugin.actuation.PluginActuation;
 import de.fraunhofer.iosb.ilt.frostserver.plugin.coremodel.PluginCoreModel;
 import de.fraunhofer.iosb.ilt.frostserver.plugin.coremodelv2.PluginCoreModelV2;
 import de.fraunhofer.iosb.ilt.frostserver.plugin.modelloader.PluginModelLoader;
-import de.fraunhofer.iosb.ilt.frostserver.plugin.modelom.PluginModelOM;
 import de.fraunhofer.iosb.ilt.frostserver.service.InitResult;
 import de.fraunhofer.iosb.ilt.frostserver.service.Plugin;
 import de.fraunhofer.iosb.ilt.frostserver.service.PluginManager;
@@ -85,18 +84,15 @@ public class PluginOpenCitySense implements Plugin, ConfigDefaults {
             pml.addModelFile("pluginopencitysense/sta1/model/Task.json");
         } else if (!pCoreModelV1 && pCoreModelV2) {
             // Dealing with Model v2.0
-            if (!pluginManager.isPluginEnabled(PluginModelOM.class)) {
-                LOGGER.warn("Model-OM plugin must be enabled, delaying initialisation! (plugins_modelOM_enable=true)");
-                return INIT_DELAY;
-            }
             pml.addLiquibaseFile("pluginopencitysense/sta2/liquibase/tables.xml");
             pml.addModelFile("pluginopencitysense/sta2/model/Configuration.json");
             pml.addModelFile("pluginopencitysense/sta2/model/Decoder.json");
             pml.addModelFile("pluginopencitysense/sta2/model/DeviceModel.json");
             pml.addModelFile("pluginopencitysense/sta2/model/DeviceSecret.json");
+            pml.addModelFile("pluginopencitysense/sta2/model/Sensor.json");
             pml.addModelFile("pluginopencitysense/sta2/model/Thing.json");
         } else {
-            LOGGER.warn("Either CoreModel with Actuation extension or CoreModelV2 with OM and Actuation Extensions must be enabled, delaying initialisation...");
+            LOGGER.warn("Either CoreModel or CoreModelV2 with Actuation extension Extension must be enabled, delaying initialisation...");
             return INIT_DELAY;
         }
         return INIT_OK;
